@@ -5,6 +5,8 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'p
 const [dir = '/tmp/look', only = ''] = process.argv.slice(2), at = process.env.LOOK_URL ?? 'http://127.0.0.1:8080', scale = +(process.env.LOOK_SCALE ?? 1);
 export const PAGES = [
     ['reception', 'reception', '/desk/reception'], ['samples', 'technologist', '/desk/samples'], ['lab', 'technologist', '/desk/lab'], ['sign', 'signer', '/desk/sign'], ['delivery', 'reception', '/desk/delivery'],
+    ['imaging', 'radiologist', '/desk/imaging'], ['serials', 'reception', '/desk/serials'],
+    ['doctor', 'doctor', '/desk/doctor', async (p) => { await p.locator('nav button.row').first().click(); await p.waitForTimeout(700); }],
     ['settings', 'owner', '/settings'], ['learn', 'reception', '/learn'], ['setup', 'owner', '/setup'],
 ];
 mkdirSync(dir, { recursive: true });

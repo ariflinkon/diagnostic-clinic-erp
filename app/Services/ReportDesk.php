@@ -5,12 +5,15 @@ namespace App\Services;
 use App\Domain\FetalSex;
 use App\Domain\Flow;
 use App\Exceptions\Refused;
+use App\Models\Culture;
 use App\Models\Delivery;
 use App\Models\Member;
 use App\Models\Order;
 use App\Models\Report;
 use App\Models\Result;
 use App\Models\Rule;
+use App\Models\Study;
+use App\Models\Tissue;
 use App\Support\Series;
 use App\Support\Tenant;
 use App\Support\Trail;
@@ -59,6 +62,11 @@ final class ReportDesk
                 $add('OUTSIDE', 'বাইরের ল্যাবের রিপোর্ট আসেনি।');
             }
         }
+        if ($order->test->kind === 'imaging') {
+            foreach (ImagingDesk::problems($order) as [$reason, $message]) {
+                $add($reason, $message);
+            }
+        }
         $words = FetalSex::find($order->test->dept === 'usg' ? $this->written($order) : ($order->patient->sex === 'female' && $order->bill->pregnant ? (string) $order->comment : ''));
         if ($words !== []) {
             $add('FETAL_SEX', 'গর্ভের শিশুর লিঙ্গ প্রকাশ করা যায় না। এই শব্দ বা চিহ্ন সরান: '.implode(', ', $words));
@@ -70,7 +78,7 @@ final class ReportDesk
     /** All free text of an imaging report. */
     private function written(Order $order): string
     {
-        return trim($order->comment."\n".($order->findings_text ?? ''));
+        return trim($order->comment."\n".ImagingDesk::text(Study::where('order_id', $order->id)->first()));
     }
 
     /** @param list<int> $signers */
@@ -83,7 +91,7 @@ final class ReportDesk
             if ($comment !== null) {
                 $order->comment = $comment;
             }
-            if ($order->state === 'entered' && (int) Tenant::org()->setting('steps') === 2) {
+            if ($order->state === 'entered' && ($order->test->kind === 'imaging' || (int) Tenant::org()->setting('steps') === 2)) {
                 $order->state = 'verified';
                 $order->fill(['verified_by' => $me->id, 'verified_at' => now()]);
             }
@@ -94,6 +102,7 @@ final class ReportDesk
             $signing = $this->signers($signers === [] ? [$me->id] : $signers);
             $order->fill(['state' => 'approved', 'approved_by' => $me->id, 'approved_at' => now()])->save();
             $report = $this->write($order, $signing, $me, Series::next('next_report'), 1);
+            app(DoctorDesk::class)->earnReading($order, $me);
             Trail::note($order, 'approved', ['report' => $report->id]);
 
             return $report;
@@ -106,20 +115,21 @@ final class ReportDesk
      * @param  array<string, string>  $values
      * @param  list<int>  $signers
      */
-    public function correct(Report $report, array $values, string $reason, ?string $pin, array $signers = [], ?string $comment = null): Report
+    public function correct(Report $report, array $values, string $reason, ?string $pin, array $signers = [], ?string $comment = null, ?array $written = null): Report
     {
         $me = $this->identify($pin);
         if (mb_strlen(trim($reason)) < 5) {
             throw new Refused('কেন সংশোধন করছেন তা লিখুন।', 'REASON');
         }
 
-        return DB::transaction(function () use ($report, $values, $reason, $me, $signers, $comment) {
+        return DB::transaction(function () use ($report, $values, $reason, $me, $signers, $comment, $written) {
             $report = Report::whereKey($report->id)->lockForUpdate()->firstOrFail();
             Flow::can('report', $report->state, 'corrected') || throw new Refused('এই সংস্করণ আর চালু নেই। নতুনটি খুলুন।', 'STATE', status: 409);
             $order = Order::whereKey($report->order_id)->lockForUpdate()->with(['test', 'sample', 'patient', 'bill'])->firstOrFail();
             if ($values !== []) {
                 app(LabDesk::class)->write($order, $values, ['delta_checked' => $reason]);
             }
+            $written !== null && app(ImagingDesk::class)->fill(Study::where('order_id', $order->id)->firstOrFail(), $written);
             $order->fill(['comment' => $comment ?? $order->comment, 'state' => 'approved', 'approved_by' => $me->id, 'approved_at' => now()])->save();
             if ($problems = $this->problems($order->refresh())) {
                 throw new Refused($problems[0]['message'], $problems[0]['reason'], ['problems' => $problems]);
@@ -176,7 +186,9 @@ final class ReportDesk
     /** @param Collection<int, Member> $signers */
     private function write(Order $order, Collection $signers, Member $me, int $no, int $version, ?Report $previous = null, ?string $reason = null): Report
     {
-        $snapshot = $this->snapshot($order, $signers) + ['no' => $no, 'version' => $version, 'reason' => $reason];
+        // The final report after an interim one is no correction of a mistake.
+        $interim = $previous !== null && ($previous->snapshot['culture']['final'] ?? null) === false;
+        $snapshot = $this->snapshot($order, $signers) + ['after_interim' => $interim, 'no' => $no, 'version' => $version, 'reason' => $reason];
 
         return Report::create(['order_id' => $order->id, 'bill_id' => $order->bill_id, 'patient_id' => $order->patient_id, 'no' => $no, 'version' => $version, 'state' => 'approved', 'snapshot' => $snapshot, 'hash' => self::hash($snapshot),
             'check_code' => bin2hex(random_bytes(12)), 'previous_id' => $previous?->id, 'reason' => $reason, 'own_entry' => $order->entered_by === $me->id, 'approved_by' => $me->id, 'approved_at' => now()]);
@@ -201,7 +213,11 @@ final class ReportDesk
                 'before' => app(LabDesk::class)->history($r->field, $order, 4)->filter(fn (Result $b) => $b->unit === $r->unit)->map(fn (Result $b) => ['value' => $b->value, 'at' => $b->sample_at->format('Y-m-d'), 'same_method' => $b->method === $r->method])->values()->all()];
         }
 
-        return [
+        $study = $order->test->kind === 'imaging' ? Study::where('order_id', $order->id)->first() : null;
+        $culture = Culture::where('order_id', $order->id)->first();
+        $tissue = Tissue::where('order_id', $order->id)->first();
+
+        return array_filter(['sections' => ImagingDesk::sections($study), 'pregnancy' => $study?->pregnancy, 'pictures' => $study?->pictures ?? $tissue?->pictures, 'culture' => $culture?->only(['final', 'guideline', 'organisms']), 'tissue' => $tissue?->only(['lab_no', 'blocks'])]) + [
             'kind' => $order->test->kind, 'org' => ['name' => $org->name, 'name_en' => $org->name_en, 'address' => $org->address, 'phone' => $org->phone], 'demo' => $org->is_demo,
             'patient' => ['name' => $patient->name, 'code' => $patient->code, 'age' => $patient->age($at, 'en'), 'sex' => $patient->sex], 'bill' => $order->bill->no,
             'sample' => $order->sample === null ? null : ['barcode' => $order->sample->barcode, 'specimen' => $order->sample->specimen, 'taken_at' => $order->sample->taken_at?->format('Y-m-d H:i'), 'received_at' => $order->sample->received_at?->format('Y-m-d H:i')],

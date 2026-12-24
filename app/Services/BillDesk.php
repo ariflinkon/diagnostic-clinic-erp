@@ -48,8 +48,9 @@ final class BillDesk
             $at = $offline === null ? CarbonImmutable::now() : CarbonImmutable::parse($offline['at'])->min(now());
             $patient = isset($data['patient_id']) ? Patient::whereNull('merged_into')->findOrFail($data['patient_id']) : app(PatientDesk::class)->create($data['patient']);
             [$items, $tests] = $this->items($data, $counter->branch_id, $at->format('Y-m-d'));
+            $card = blank($data['card'] ?? null) ? null : $this->card($data['card'], $data);
             $total = Sum::total($items, $data['discounts'] ?? []);
-            $this->checkDiscount($total, $data);
+            $card === null && $this->checkDiscount($total, $data);
             if (isset($data['expected_net']) && (int) $data['expected_net'] !== $total['net']) {
                 // The price changed while the counter was away, or on another computer. A person decides, not the software.
                 throw new Refused('দাম বদলেছে। নতুন অঙ্ক দেখে আবার নিশ্চিত করুন।', 'PRICE_CHANGED', ['net' => $total['net']], 409);
@@ -62,7 +63,7 @@ final class BillDesk
             $bill = Bill::create([
                 'uuid' => $data['uuid'], 'counter_id' => $counter->id, 'branch_id' => $counter->branch_id, 'seq' => $counter->next_bill, 'no' => $counter->letter.'-'.str_pad((string) $counter->next_bill, 6, '0', STR_PAD_LEFT),
                 'patient_id' => $patient->id, 'shift_id' => $this->shift($counter)?->id, 'day' => $at->format('Y-m-d'), 'state' => 'final', 'gross' => $total['gross'], 'discount' => $total['discount'], 'net' => $total['net'],
-                'discount_reason' => $data['discount_reason'] ?? null, 'discount_by' => $total['discount'] > 0 ? $member?->id : null, 'source' => $data['source'] ?? 'self', 'referrer_id' => $data['referrer_id'] ?? null,
+                'discount_reason' => $data['discount_reason'] ?? null, 'card_id' => $card?->id, 'discount_by' => $total['discount'] > 0 ? ($card->approved_by ?? $member?->id) : null, 'source' => $data['source'] ?? 'self', 'referrer_id' => $data['referrer_id'] ?? null,
                 'corporate_id' => $data['corporate_id'] ?? null, 'price_list' => $data['price_list'] ?? 'general', 'urgent' => $urgent, 'pregnant' => $data['pregnant'] ?? null, 'promised_at' => $promised,
                 'link_token' => $token, 'link_hash' => hash('sha256', $token), 'receipt_code' => $data['receipt_code'] ?? str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT),
                 'link_until' => now()->addDays(config('clinic.link_days')), 'practice' => $practice, 'member_id' => $member->id,
@@ -70,10 +71,17 @@ final class BillDesk
             $counter->increment('next_bill');
             foreach ($total['lines'] as $line) {
                 $row = BillLine::create(['bill_id' => $bill->id, 'item_type' => $line['type'], 'item_id' => $line['item_id'], 'name' => $line['name'], 'dept' => $line['dept'], 'price' => $line['price'], 'discount' => $line['discount']]);
+                if ($line['type'] === 'fee') {
+                    $serial = \App\Models\Serial::findOrFail($line['item_id']);
+                    $serial->patient_id === $patient->id || throw new Refused('সিরিয়ালটি অন্য রোগীর।', 'OTHER_PATIENT');
+                    $serial->update(['bill_id' => $bill->id]);
+                }
                 foreach ($line['tests'] as $test) {
-                    Order::create(['bill_id' => $bill->id, 'bill_line_id' => $row->id, 'patient_id' => $patient->id, 'test_id' => $test, 'urgent' => $urgent, 'promised_at' => $this->promise([$tests[$test]], $at, $urgent)]);
+                    $order = Order::create(['bill_id' => $bill->id, 'bill_line_id' => $row->id, 'patient_id' => $patient->id, 'test_id' => $test, 'urgent' => $urgent, 'promised_at' => $this->promise([$tests[$test]], $at, $urgent)]);
+                    $tests[$test]->kind === 'imaging' && \App\Models\Study::create(['order_id' => $order->id, 'patient_id' => $patient->id]);
                 }
             }
+            isset($data['visit_id']) && DoctorDesk::billed((int) $data['visit_id'], $bill);
             $this->tubes($bill, $counter);
             app(Queue::class)->forBill($bill);
             $practice || $this->book($bill, 1);
@@ -102,6 +110,13 @@ final class BillDesk
         $lines = $seen = $tests = [];
         // Panels first: a test that a panel has anyway is not charged again beside it.
         foreach (collect($data['items'])->unique(fn ($i) => $i['type'].$i['id'])->sortBy(fn ($i) => $i['type'] === 'panel' ? 0 : 1) as $item) {
+            if ($item['type'] === 'fee') {
+                $serial = \App\Models\Serial::with('doctor.member')->lockForUpdate()->findOrFail($item['id']);
+                $serial->bill_id === null && in_array($serial->state, ['taken', 'arrived', 'inside'], true) || throw new Refused('এই সিরিয়ালের ফি আগেই নেওয়া হয়েছে।', 'FEE_TAKEN', status: 409);
+                $lines[] = ['id' => 'fee'.$serial->id, 'type' => 'fee', 'item_id' => $serial->id, 'name' => 'ডাক্তারের ফি: '.$serial->doctor->member->name, 'dept' => 'doctor', 'price' => $serial->fee, 'tests' => []];
+
+                continue;
+            }
             $panel = $item['type'] === 'panel';
             $row = $panel ? Panel::where('active', true)->findOrFail($item['id']) : Test::where('active', true)->findOrFail($item['id']);
             $own = $panel ? $row->test_ids : [$row->id];
@@ -288,6 +303,7 @@ final class BillDesk
             }
             foreach ($lines as $line) {
                 $line->update(['cancelled_at' => now(), 'cancel_reason' => $reason]);
+                $line->item_type === 'fee' && \App\Models\Serial::whereKey($line->item_id)->update(['bill_id' => null]);
                 foreach (Order::where('bill_line_id', $line->id)->get() as $order) {
                     $order->update(['state' => Flow::must('test', $order->state, 'cancelled')]);
                 }
@@ -341,7 +357,22 @@ final class BillDesk
             throw new Refused('যে টেস্টের ফল লেখা হয়ে গেছে তা বাতিল করা যায় না।', 'RESULT_ENTERED');
         }
 
+        if (\App\Models\Serial::whereIn('id', $lines->where('item_type', 'fee')->pluck('item_id'))->whereIn('state', ['inside', 'done'])->exists()) {
+            throw new Refused('রোগী ডাক্তার দেখিয়েছেন, তাই ফি বাতিল করা যায় না।', 'SEEN');
+        }
+
         return $lines;
+    }
+
+    /** A family card or the fund for poor patients: the discount was allowed when the card was given. */
+    private function card(string $code, array &$data): \App\Models\Card
+    {
+        $card = \App\Models\Card::where('code', strtoupper(trim($code)))->where('active', true)->first() ?? throw new Refused('এই নম্বরের কার্ড নেই বা বন্ধ করা হয়েছে।', 'CARD');
+        $card->until->endOfDay()->isPast() && throw new Refused('কার্ডের মেয়াদ শেষ।', 'CARD_ENDED');
+        $data['discounts'] = [['kind' => 'percent', 'value' => $card->percent]];
+        $data['discount_reason'] = 'কার্ড '.$card->code;
+
+        return $card;
     }
 
     private function sampleTaken(Bill $bill, Collection $lines): bool

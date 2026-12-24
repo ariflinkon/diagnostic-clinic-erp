@@ -5,6 +5,7 @@ import { barcode, type Discount, type Item, lines, promise, read, suggest, total
 import { useKeys } from '../lib/keys';
 import { add, keep, kept, useOffline } from '../lib/offline';
 import { printPdf } from '../lib/print';
+import { PlanHome } from '../parts/special';
 import { Icon, Tube } from '../parts/icon';
 import { OfflinePaper, type Paper } from '../parts/paper';
 import { SamplePath } from '../parts/path';
@@ -18,7 +19,7 @@ export type Bill = {
 };
 type Row = { id: number; no: string; patient: string; net: number; due: number; state: string; urgent: boolean; promised_at: string | null; ready: number; tests: number; at: string };
 export const WAYS: Record<string, () => string> = { cash: () => t('নগদ', 'Cash'), bkash: () => 'bKash', nagad: () => 'Nagad', card: () => t('কার্ড', 'Card'), bank: () => t('ব্যাংক', 'Bank') };
-const EMPTY = { text: '', patient: null as Person | null, name: '', age: '', sex: '', address: '', fresh: false, discount: '', dept: '', reason: '', cash: '', way: 'cash', ref: '', second: '', way2: 'bkash', corporate: '', referrer: '', source: 'self', pregnant: '', night: false, consent: true };
+const EMPTY = { text: '', patient: null as Person | null, name: '', age: '', sex: '', address: '', fresh: false, discount: '', dept: '', reason: '', cash: '', way: 'cash', ref: '', second: '', way2: 'bkash', corporate: '', referrer: '', source: 'self', pregnant: '', night: false, consent: true, card: '', visit: null as number | null };
 
 /** The printed slip, growing while the line is typed. */
 function Slip({ children }: { children: ReactNode }) { return <div className="slip px-5 pt-4 pb-6">{children}</div>; }
@@ -37,16 +38,20 @@ export function Reception() {
         api<Catalogue>(q).then((c) => { setList(c); q === 'catalogue' && void keep('cat', 'all', c); }).catch(async (e) => { const old = await kept<Catalogue>('cat', 'all').catch(() => null); old ? setList(old) : fail(e); });
     }, [b.corporate, b.night, net.net]);
     const all = list?.items ?? [];
+    // What a doctor wrote comes here with the patient, and only the money is left to do.
+    useEffect(() => { const kept_ = sessionStorage.getItem('to-bill'); if (!kept_ || !all.length) return; sessionStorage.removeItem('to-bill'); const c = JSON.parse(kept_) as { patient: Person; tests: number[]; visit_id: number }; set({ patient: c.patient, visit: c.visit_id, text: c.tests.map((x) => all.find((i) => i.type === 'test' && i.id === x)?.code).filter(Boolean).join(' ') + ' ' }); }, [all.length]);
     const read_ = useMemo(() => read(b.text, all), [b.text, all]);
     const typed = /\S+$/.exec(b.text)?.[0] ?? '', wordOpen = typed && !b.text.endsWith(' ') && read_.open.includes(typed.toLowerCase());
     const offers = useMemo(() => (wordOpen ? suggest(typed, all) : []), [typed, wordOpen, all]);
     useEffect(() => setAt(0), [typed]);
+    const card = useLoad<{ percent: string; name: string }>(b.card.trim().length > 4 && net.net ? 'cards/' + encodeURIComponent(b.card.trim().toUpperCase()) : null);
     const sum = useMemo(() => {
+        if (b.card.trim()) { const ds: Discount[] = card.data ? [{ kind: 'percent', value: card.data.percent }] : []; return { ...total(lines(read_.found, all), ds), ds, bad: !card.data }; }
         const ds: Discount[] = [], raw = en(b.discount).trim();
         if (/^\d{1,3}(\.\d{1,2})?%$/.test(raw)) ds.push({ kind: 'percent', value: raw.slice(0, -1), ...(b.dept ? { dept: b.dept as any } : {}) });
         else if (raw && paisa(raw)) ds.push({ kind: 'amount', value: paisa(raw)!, ...(b.dept ? { dept: b.dept as any } : {}) });
         return { ...total(lines(read_.found, all), ds), ds, bad: raw !== '' && !ds.length };
-    }, [read_, all, b.discount, b.dept]);
+    }, [read_, all, b.discount, b.dept, b.card, card.data]);
     const wait = useMemo(() => promise(sum.lines, all, read_.urgent, list?.busy), [sum.lines, all, read_.urgent]);
     const glass = useMemo(() => tubes(sum.lines, all), [sum.lines, all]);
     const tests = new Map(all.filter((i) => i.type === 'test').map((i) => [i.id, i])), prep = [...new Set(sum.lines.flatMap((l) => l.own).map((i) => tests.get(i)?.prep).filter(Boolean))] as string[];
@@ -70,12 +75,13 @@ export function Reception() {
         if (!sum.lines.length) { line.current?.focus(); throw new Refusal(t('আগে টেস্টের কোড লিখুন, যেমন cbc cre।', 'Type the codes of the tests first, such as cbc cre.'), 'EMPTY', 422); }
         if (read_.open.length) { line.current?.focus(); throw new Refusal(t(`"${read_.open.join(' ')}" চেনা যায়নি। ঠিক করুন বা মুছুন।`, `"${read_.open.join(' ')}" is not known. Correct or remove it.`), 'WORD', 422); }
         if (!b.patient && !b.name.trim()) { form.current?.querySelector<HTMLInputElement>('[data-name]')?.focus(); throw new Refusal(t('রোগীর নাম লিখুন।', 'Type the name of the patient.'), 'NAME', 422); }
+        if (sum.bad && b.card.trim()) throw new Refusal(card.error?.message ?? t('কার্ডের নম্বর মেলেনি।', 'This card is not known.'), 'CARD', 422);
         if (sum.bad) throw new Refusal(t('ছাড় এভাবে লিখুন: 10% বা 100', 'Write the discount as 10% or 100'), 'DISCOUNT', 422);
         const payments = practice ? [] : [[b.way, cash, b.ref], [b.way2, second, '']].filter(([, n]) => (n as number) > 0).map(([method, amount, ref]) => ({ uuid: uuid(), method, amount, ref: ref || null }));
         const body: Record<string, any> = {
             uuid: id.current, ...(b.patient ? { patient_id: b.patient.id } : { patient: { name: b.name.trim(), phone: phone || null, sex: b.sex || null, ...(/[/-]/.test(b.age) ? { born_on: en(b.age).split(/[/-]/).map((x) => x.padStart(2, '0')).reverse().join('-') } : { age: en(b.age) || null }), address: b.address || null, consent: b.consent, new_for_sure: force } }),
             items: read_.found.map((i) => ({ type: i.type, id: i.id })), discounts: sum.ds, discount_reason: b.reason || null, payments, urgent: read_.urgent, source: b.referrer ? 'doctor' : b.source, referrer_id: b.referrer ? +b.referrer : null, corporate_id: b.corporate ? +b.corporate : null,
-            price_list: b.corporate ? 'corporate' : b.night ? 'night' : 'general', pregnant: b.pregnant === '' ? null : b.pregnant === 'y', expected_net: sum.net, practice,
+            price_list: b.corporate ? 'corporate' : b.night ? 'night' : 'general', card: b.card.trim() || null, visit_id: b.visit, pregnant: b.pregnant === '' ? null : b.pregnant === 'y', expected_net: sum.net, practice,
         };
         try {
             if (!net.net) throw new Refusal('', 'OFFLINE', 0);
@@ -171,7 +177,8 @@ export function Reception() {
                         <Field label={t('কোম্পানির রোগী', 'Company')}>{(i) => <select id={i} className="in" value={b.corporate} onChange={(e) => set({ corporate: e.target.value })} {...f()}><option value="">{t('না', 'No')}</option>{list?.corporates.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</Field>
                         <Field label={t('কে পাঠালেন', 'Sent by')}>{(i) => <select id={i} className="in" value={b.referrer} onChange={(e) => set({ referrer: e.target.value })} {...f()}><option value="">{t('নিজে এসেছেন', 'Came alone')}</option>{list?.referrers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</Field>
                         <Field label={t('গর্ভবতী কি না', 'Pregnant')}>{(i) => <select id={i} className="in" value={b.pregnant} onChange={(e) => set({ pregnant: e.target.value })} {...f()}><option value="">{t('জিজ্ঞেস করা হয়নি', 'Not asked')}</option><option value="y">{t('হ্যাঁ', 'Yes')}</option><option value="n">{t('না', 'No')}</option></select>}</Field>
-                        <div className="col-span-2 md:col-span-3"><Field label={t('ঠিকানা', 'Address')}>{(i) => <input id={i} className="in" value={b.address} onChange={(e) => set({ address: e.target.value })} {...f()} />}</Field></div>
+                        <Field label={t('সদস্য কার্ড বা তহবিল', 'Member card or fund')} hint={card.data ? `${card.data.name} · ${digits(card.data.percent)}%` : undefined}>{(i) => <input id={i} className={field} value={b.card} onChange={(e) => set({ card: e.target.value })} {...f()} />}</Field>
+                        <div className="col-span-2"><Field label={t('ঠিকানা', 'Address')}>{(i) => <input id={i} className="in" value={b.address} onChange={(e) => set({ address: e.target.value })} {...f()} />}</Field></div>
                         <label className="flex items-center gap-2"><input type="checkbox" checked={b.night} onChange={(e) => set({ night: e.target.checked })} />{t('রাতের দর', 'Night prices')}</label>
                         <label className="flex items-center gap-2"><input type="checkbox" checked={practice} onChange={(e) => setPractice(e.target.checked)} />{t('অনুশীলন, আসল নয়', 'Practice only')}</label>
                         <label className="col-span-2 flex items-center gap-2"><input type="checkbox" checked={b.consent} onChange={(e) => set({ consent: e.target.checked })} />{t('রোগী তথ্য রাখতে সম্মতি দিয়েছেন', 'The patient agreed to keeping the data')}</label>
@@ -237,14 +244,14 @@ function Done({ bill, fresh, view }: { bill: Bill; fresh: () => void; view: () =
 }
 
 export function BillView({ id, close }: { id: number; close: () => void }) {
-    const may = useMay(), got = useLoad<Bill>(`bills/${id}`), bill = got.data;
+    const may = useMay(), work = useWork(), [home, setHome] = useState(false), got = useLoad<Bill>(`bills/${id}`), bill = got.data;
     const [amount, setAmount] = useState(''), [way, setWay] = useState('cash'), [off, setOff] = useState<number[] | null>(null), [why, setWhy] = useState(''), [busy, run] = useBusy(), key = useRef(uuid());
     const found = useLoad<{ id: number; tests: any[] }[]>(bill ? 'find?q=' + bill.no : null);
     if (!bill) return <Dialog title={t('বিল', 'Bill')} close={close}><State of={got} empty="" /></Dialog>;
     const pay = () => run(async () => { const n = paisa(amount); if (!n) throw new Refusal(t('টাকার অঙ্ক লিখুন।', 'Type the amount.'), 'AMOUNT', 422); got.set(await api(`bills/${id}/pay`, { uuid: key.current, method: way, amount: n })); key.current = uuid(); setAmount(''); void printPdf(`bills/${id}/receipt`); });
     return (
         <Dialog wide title={`${bill.no} · ${bill.patient.name}`} close={close}>
-            <p className="num mb-3 text-soft">{bill.patient.age}, {sexName(bill.patient.sex)} · {bill.patient.code} · {when(bill.at)} · {bill.by}{bill.practice && ' · ' + t('অনুশীলন', 'Practice')}</p>
+            {home && <PlanHome bill={id} close={() => setHome(false)} />}<p className="num mb-3 text-soft">{bill.patient.age}, {sexName(bill.patient.sex)} · {bill.patient.code} · {when(bill.at)} · {bill.by}{bill.practice && ' · ' + t('অনুশীলন', 'Practice')}</p>
             <div className="grid gap-6 md:grid-cols-[1fr_260px]">
                 <div>
                     <table className="grid-table"><tbody>{bill.lines.map((l) => <tr key={l.id} className={l.cancelled ? 'text-soft line-through' : ''}>{off && <td className="w-8">{!l.cancelled && <input type="checkbox" aria-label={l.name} checked={off.includes(l.id)} onChange={(e) => setOff(e.target.checked ? [...off, l.id] : off.filter((x) => x !== l.id))} />}</td>}<td>{l.name}</td><td className="num text-right">{l.discount > 0 && !l.cancelled && <span className="mr-2 text-s text-soft">−{money(l.discount)}</span>}{money(l.price)}</td></tr>)}</tbody></table>
@@ -258,7 +265,7 @@ export function BillView({ id, close }: { id: number; close: () => void }) {
                     {bill.due > 0 && <div className="mt-1 flex justify-between border-t border-ink text-l font-bold"><span>{t('বাকি', 'Due')}</span><span className="num">{money(bill.due)}</span></div>}
                     {bill.due > 0 && may('pay') && !bill.practice && <Form className="mt-3 flex gap-2" go={pay}><input className="in num" aria-label={t('টাকা', 'Amount')} placeholder={taka(bill.due)} value={amount} onChange={(e) => setAmount(e.target.value)} /><select className="in" aria-label={t('কীভাবে', 'By')} value={way} onChange={(e) => setWay(e.target.value)}>{Object.entries(WAYS).map(([k, n]) => <option key={k} value={k}>{n()}</option>)}</select><button className="do" disabled={busy}>{t('নিন', 'Take')}</button></Form>}
                     {bill.back > 0 && (may('bill.cancel') || may('bill.refund')) && <button className="do mt-3 w-full" disabled={busy} onClick={() => run(async () => got.set(await api(`bills/${id}/refund`, { uuid: key.current, method: 'cash' })))}>{t(`${money(bill.back)} নগদ ফেরত দিন`, `Give back ${money(bill.back)} in cash`)}</button>}
-                    <div className="mt-4 grid gap-2"><button className="can" onClick={() => printPdf(`bills/${id}/receipt`)}><Icon name="printer" />{t('রসিদের প্রতিলিপি', 'Copy of the receipt')}</button>{bill.samples.length > 0 && <button className="can" onClick={() => printPdf(`bills/${id}/labels`)}><Icon name="label" />{t('লেবেল', 'Labels')}</button>}
+                    <div className="mt-4 grid gap-2">{bill.samples.some((x) => x.state === 'waiting') && work.org.home && <button className="can" onClick={() => setHome(true)}><Icon name="house" />{t('বাড়ি থেকে নমুনা', 'Sample at home')}</button>}<button className="can" onClick={() => printPdf(`bills/${id}/receipt`)}><Icon name="printer" />{t('রসিদের প্রতিলিপি', 'Copy of the receipt')}</button>{bill.samples.length > 0 && <button className="can" onClick={() => printPdf(`bills/${id}/labels`)}><Icon name="label" />{t('লেবেল', 'Labels')}</button>}
                         {bill.share && (bill.orders.some((o) => o.ready) ? <a className="can" target="_blank" rel="noreferrer" href={`https://wa.me/${bill.share.phone}?text=${encodeURIComponent(bill.share.ready)}`}><Icon name="whatsapp-logo" />{t('"রিপোর্ট তৈরি" জানান', 'Say it is ready')}</a> : bill.due > 0 && <a className="can" target="_blank" rel="noreferrer" href={`https://wa.me/${bill.share.phone}?text=${encodeURIComponent(bill.share.due)}`}><Icon name="whatsapp-logo" />{t('বাকি মনে করান', 'Remind of the due')}</a>)}
                         {may('deliver') && <button className="can" disabled={busy} onClick={() => run(async () => { const r = await api(`bills/${id}/link`, {}); got.again(); tell(t(`নতুন লিংক হয়েছে, কোড ${digits(r.code)}। রসিদ আবার ছাপুন।`, `New link, code ${r.code}. Print the receipt again.`)); })}><Icon name="link-simple" />{t('রোগীর নতুন লিংক', 'New link for the patient')}</button>}</div>
                 </div>

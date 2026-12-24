@@ -41,7 +41,7 @@ class SettingsController extends Controller
         'steps' => 'integer|in:2,3', 'refund_after_sample' => 'in:approve,never', 'keep_days' => 'integer|min:1|max:3650', 'busy_factor' => 'boolean', 'hold_for_due' => 'boolean', 'critical_minutes' => 'integer|min:5|max:1440', 'lock_minutes' => 'integer|min:1|max:60',
         'whatsapp_share' => 'boolean', 'link' => 'boolean', 'home_collection' => 'boolean', 'referral' => 'boolean', 'reading_ai' => 'boolean', 'paper' => 'array', 'paper.mode' => 'in:plain,pad', 'paper.size' => 'in:A4,A5', 'paper.top' => 'numeric|min:5|max:120', 'paper.bottom' => 'numeric|min:5|max:80', 'paper.left' => 'numeric|min:3|max:40', 'paper.right' => 'numeric|min:3|max:40',
         'delta_percent' => 'nullable|string|max:8', 'delta_days' => 'nullable|integer|min:1|max:3650', 'westgard' => 'array', 'westgard.*' => 'in:1-3s,R-4s,2-2s', 'draw_order' => 'array', 'draw_order.*' => 'string|max:20', 'night' => 'nullable|array', 'night.from' => 'date_format:H:i', 'night.to' => 'date_format:H:i',
-        'tubes' => 'nullable|array', 'tubes.*.name' => 'required|string|max:40', 'tubes.*.colour' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'], 'notifiable' => 'array', 'notifiable.*' => 'string|max:60',
+        'tubes' => 'nullable|array', 'tubes.*.name' => 'required|string|max:40', 'tubes.*.colour' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'], 'pacs' => 'nullable|url:https|max:300', 'notifiable' => 'array', 'notifiable.*' => 'string|max:60',
     ];
 
     /** Limits with a medical meaning belong to a qualified person, not to the owner. */
@@ -53,7 +53,7 @@ class SettingsController extends Controller
 
         return response()->json(['org' => $org->only(['name', 'name_en', 'kind', 'address', 'phone']) + ['logo' => Files::inline($org->setting('logo'))], 'settings' => ($org->settings ?? []) + Org::DEFAULTS, 'rules' => ['signature' => Rule::at('signature'), 'referral' => Rule::at('referral'), 'home_collection' => Rule::at('home_collection')],
             'tubes' => Catalogue::TUBES, 'counters' => Counter::orderBy('id')->get()->map(fn (Counter $c) => $c->only(['id', 'letter', 'name', 'branch_id', 'active', 'next_bill']) + ['paired' => $c->device_hash !== null]),
-            'branches' => Branch::orderBy('id')->get()->map(fn (Branch $b) => $b->only(['id', 'name', 'licence_address']) + ['tv' => route('tv', OpenController::tvKey($b)), 'fees' => route('fees', OpenController::tvKey($b))]), 'location' => config('clinic.location')]);
+            'serial_page' => route('serial.page', SerialController::key(Tenant::org())), 'branches' => Branch::orderBy('id')->get()->map(fn (Branch $b) => $b->only(['id', 'name', 'licence_address']) + ['tv' => route('tv', OpenController::tvKey($b)), 'fees' => route('fees', OpenController::tvKey($b))]), 'location' => config('clinic.location')]);
     }
 
     public function save(Request $request): JsonResponse

@@ -109,9 +109,9 @@ final class Paper
     }
 
     /** Any other paper: price list, registers, discharge notes. @param array<string, mixed> $data */
-    public function page(string $view, array $data, string $title, string $format = 'A4', bool $letterhead = true): string
+    public function page(string $view, array $data, string $title, string $format = 'A4', bool $letterhead = true, array $margins = []): string
     {
-        $pdf = $this->make(['format' => $format, 'margin_left' => 14, 'margin_right' => 14, 'margin_top' => $letterhead ? 34 : 14, 'margin_bottom' => 18, 'margin_header' => 8, 'margin_footer' => 7]);
+        $pdf = $this->make($margins + ['format' => $format, 'margin_left' => 14, 'margin_right' => 14, 'margin_top' => $letterhead ? 34 : 14, 'margin_bottom' => 18, 'margin_header' => 8, 'margin_footer' => 7]);
         $pdf->SetTitle($title);
         $org = Tenant::org();
         $letterhead && $pdf->SetHTMLHeader(self::signs(view('paper.letterhead', ['org' => $org->only(['name', 'name_en', 'address', 'phone']), 'demo' => $org->is_demo, 'logo' => Files::inline($org->setting('logo'))])->render()));

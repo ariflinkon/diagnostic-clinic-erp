@@ -7,6 +7,7 @@ use App\Models\Bill;
 use App\Models\Control;
 use App\Models\Counter;
 use App\Models\Critical;
+use App\Models\Doctor;
 use App\Models\Licence;
 use App\Models\Machine;
 use App\Models\Member;
@@ -15,13 +16,19 @@ use App\Models\Org;
 use App\Models\Range;
 use App\Models\Referrer;
 use App\Models\Report;
+use App\Models\ReportTemplate;
+use App\Models\Serial;
+use App\Models\Study;
 use App\Models\Test;
 use App\Models\TestField;
 use App\Models\User;
 use App\Services\BillDesk;
 use App\Services\CriticalDesk;
+use App\Services\DoctorDesk;
+use App\Services\ImagingDesk;
 use App\Services\LabDesk;
 use App\Services\OrgSetup;
+use App\Services\PatientDesk;
 use App\Services\Pins;
 use App\Services\PriceList;
 use App\Services\QcDesk;
@@ -50,7 +57,7 @@ class DemoSeeder extends Seeder
 
     protected const MEN = ['আব্দুল করিম', 'মো. রফিকুল ইসলাম', 'সুব্রত কুমার পাল', 'জসিম উদ্দিন', 'মো. শাহ আলম', 'কামরুল হাসান', 'আনোয়ার হোসেন', 'বিমল চন্দ্র রায়', 'মোস্তাফিজুর রহমান', 'হাবিবুর রহমান', 'নজরুল ইসলাম', 'সোহেল রানা', 'তপন সরকার', 'আবুল কালাম', 'মিজানুর রহমান', 'দেলোয়ার হোসেন'];
 
-    private const PRICES = ['cbc' => 400, 'hb' => 150, 'esr' => 150, 'bg' => 150, 'fbs' => 150, '2hpp' => 150, 'rbs' => 150, 'a1c' => 900, 'cre' => 350, 'urea' => 300, 'ua' => 350, 'elec' => 900, 'lip' => 1000, 'bil' => 250, 'alt' => 350, 'ast' => 350, 'alp' => 350, 'tp' => 500, 'ca' => 400, 'crp' => 600, 'ns1' => 500, 'tsh' => 700, 'ure' => 200, 'usg-wa' => 1200, 'usg-preg' => 1200, 'cxr' => 500, 'ecg' => 300, 'echo' => 2000];
+    private const PRICES = ['cbc' => 400, 'hb' => 150, 'esr' => 150, 'bg' => 150, 'fbs' => 150, '2hpp' => 150, 'rbs' => 150, 'a1c' => 900, 'cre' => 350, 'urea' => 300, 'ua' => 350, 'elec' => 900, 'lip' => 1000, 'bil' => 250, 'alt' => 350, 'ast' => 350, 'alp' => 350, 'tp' => 500, 'ca' => 400, 'crp' => 600, 'ns1' => 500, 'tsh' => 700, 'ure' => 200, 'usg-wa' => 1200, 'usg-preg' => 1200, 'xr-chest' => 500, 'ecg' => 300, 'echo' => 2000];
 
     /** field => [low, high, critical low, critical high, usual, spread]. Samples for a demonstration, never for a patient. */
     private const SAMPLE = [
@@ -150,9 +157,55 @@ class DemoSeeder extends Seeder
     }
 
     /** Beds, stock, doctors and the like: written with the step that built them. */
-    protected function more(Org $org): void {}
+    protected function more(Org $org): void
+    {
+        $hours = array_fill_keys([1, 2, 3, 4, 5, 6, 7], ['09:00', '21:30']);
+        foreach (array_filter($this->people, fn ($m, $k) => preg_match('/^doctor\d+$/', (string) $k), ARRAY_FILTER_USE_BOTH) as $i => $m) {
+            Doctor::create(['member_id' => $m->id, 'speciality' => $m->title, 'fee_new' => 80000, 'fee_old' => 50000, 'fee_report' => 20000, 'old_days' => 30, 'centre_percent' => '20', 'tax_percent' => '10', 'minutes' => 10, 'daily_limit' => 60, 'hours' => $hours, 'away' => [], 'online' => true, 'active' => true,
+                'own' => ['pad' => ['mode' => 'plain', 'size' => 'A4', 'top' => 45, 'bottom' => 20, 'left' => 12, 'right' => 12, 'head' => 'MBBS (demo)', 'chamber' => 'বানানো সড়ক, নমুনা শহর'],
+                'medicines' => [['name' => 'Tab. Demo-A', 'dose' => '1+0+1', 'when' => 'খাওয়ার পরে', 'days' => '৭ দিন'], ['name' => 'Cap. Demo-B', 'dose' => '0+0+1', 'when' => 'খাওয়ার আগে', 'days' => '১৪ দিন'], ['name' => 'Syp. Demo-C', 'dose' => '1+1+1', 'when' => 'খাওয়ার পরে', 'days' => '৫ দিন']]]]);
+        }
+        $org->hasLab() && ReportTemplate::create(['dept' => 'usg', 'name' => 'USG, demo only', 'is_normal' => false, 'active' => true, 'sections' => [['title' => 'Findings', 'text' => 'SAMPLE TEXT, NOT FOR PATIENTS. CBD measures {CBD} mm.'], ['title' => 'Impression', 'text' => 'Sample impression, demo only.']]]);
+    }
 
-    protected function dayMore(Org $org, CarbonImmutable $day, int $ago, CarbonImmutable $real): void {}
+    protected function dayMore(Org $org, CarbonImmutable $day, int $ago, CarbonImmutable $real): void
+    {
+        $desk = app(DoctorDesk::class);
+        $open = $day->setTime(9, 5);
+        if ($ago === 0 && $real->lt($open)) {
+            return;
+        }
+        foreach (Doctor::with('member')->get() as $doctor) {
+            $this->at($open);
+            Tenant::enter($org, $this->people['reception']);
+            $count = $ago === 0 ? 9 : mt_rand(1, 3);
+            for ($i = 0; $i < $count; $i++) {
+                $known = mt_rand(0, 2) > 0 ? \App\Models\Patient::inRandomOrder(mt_rand())->first() : null;
+                $patient = $known ?? app(PatientDesk::class)->create($this->somebody());
+                if (Serial::where('doctor_id', $doctor->id)->where('patient_id', $patient->id)->where('day', $day->format('Y-m-d'))->exists()) {
+                    continue;
+                }
+                $serial = $desk->book($doctor, $patient, ['uuid' => (string) Str::uuid(), 'day' => $day->format('Y-m-d')]);
+                if ($ago === 0 && $i > 6) {
+                    continue;
+                }
+                $desk->step($serial, 'arrived');
+                if ($serial->fee > 0) {
+                    $bill = app(BillDesk::class)->create(Counter::firstOrFail(), ['uuid' => (string) Str::uuid(), 'patient_id' => $patient->id, 'items' => [['type' => 'fee', 'id' => $serial->id]]]);
+                    app(BillDesk::class)->pay($bill, ['uuid' => (string) Str::uuid(), 'method' => 'cash', 'amount' => $bill->net]);
+                }
+                if ($ago === 0 && $i > 3) {
+                    continue;
+                }
+                Tenant::enter($org, $doctor->member);
+                $visit = $desk->visit($serial->refresh());
+                $this->at(CarbonImmutable::now()->addMinutes(9)->min($ago === 0 ? $real : $day->setTime(20, 0)));
+                $tests = $this->tests && mt_rand(0, 2) === 0 ? [$this->tests['cbc']->id, $this->tests['cre']->id] : [];
+                $desk->save($visit, ['complaints' => 'নমুনা অভিযোগ, বানানো', 'vitals' => ['bp' => mt_rand(110, 135).'/'.mt_rand(70, 88), 'pulse' => (string) mt_rand(68, 92), 'weight' => (string) mt_rand(48, 82)], 'diagnosis' => 'Demo entry', 'advice' => 'নমুনা পরামর্শ, রোগীর কাজে নয়', 'medicines' => array_slice($doctor->own['medicines'], 0, mt_rand(1, 3)), 'test_ids' => $tests, 'follow_up' => mt_rand(0, 2) ? null : $day->addDays(mt_rand(3, 14))->format('Y-m-d')], true);
+                Tenant::enter($org, $this->people['reception']);
+            }
+        }
+    }
 
     private function day(Org $org, CarbonImmutable $day, int $ago, CarbonImmutable $real): void
     {
@@ -205,7 +258,7 @@ class DemoSeeder extends Seeder
     /** One patient from the counter to the handing over, as far as the time allows. */
     private function visit(Org $org, CarbonImmutable $time, CarbonImmutable $end, bool $today): void
     {
-        $sets = [['cbc'], ['cbc', 'cre'], ['fbs', '2hpp', 'a1c'], ['lip', 'cre', 'fbs'], ['cbc', 'crp', 'ns1'], ['alt', 'ast', 'bil'], ['tsh'], ['cbc', 'esr', 'ure'], ['elec', 'cre'], ['ua', 'cre'], ['usg-wa'], ['cxr', 'cbc'], ['ecg'], ['bg', 'cbc']];
+        $sets = [['cbc'], ['cbc', 'cre'], ['fbs', '2hpp', 'a1c'], ['lip', 'cre', 'fbs'], ['cbc', 'crp', 'ns1'], ['alt', 'ast', 'bil'], ['tsh'], ['cbc', 'esr', 'ure'], ['elec', 'cre'], ['ua', 'cre'], ['usg-wa'], ['xr-chest', 'cbc'], ['ecg'], ['bg', 'cbc']];
         $codes = array_values(array_filter($sets[array_rand($sets)], fn ($c) => isset($this->tests[$c])));
         $this->at($time);
         Tenant::enter($org, $this->people['reception']);
@@ -234,6 +287,23 @@ class DemoSeeder extends Seeder
         Tenant::enter($org, $this->people['technologist']);
         foreach ($bill->samples()->get() as $s) {
             $samples->receive($s);
+        }
+        foreach (Study::with('order.test')->whereHas('order', fn ($q) => $q->where('bill_id', $bill->id))->get() as $study) {
+            if (! $step(5, 20)) {
+                return;
+            }
+            Tenant::enter($org, $this->people['radiographer']);
+            $imaging = app(ImagingDesk::class);
+            $imaging->take($study, ['pregnancy_asked' => true, 'films' => $study->order->test->dept === 'xray' ? [['size' => '14x17', 'count' => 1]] : []]);
+            if (! $step(10, 40)) {
+                return;
+            }
+            Tenant::enter($org, $this->people['radiologist']);
+            $imaging->write($study->refresh(), ['sections' => [['title' => 'Findings', 'text' => 'SAMPLE TEXT, NOT FOR PATIENTS.'], ['title' => 'Impression', 'text' => 'Sample impression, demo only.']], 'seen_all' => true]);
+            if (! $step(5, 30)) {
+                return;
+            }
+            app(ReportDesk::class)->approve(Order::with(['test', 'sample', 'bill', 'patient'])->findOrFail($study->order_id), self::PIN);
         }
         $lab = app(LabDesk::class);
         foreach (Order::with(['test.fields', 'sample', 'patient', 'bill'])->where('bill_id', $bill->id)->get()->filter(fn ($o) => $o->test->kind === 'lab') as $order) {

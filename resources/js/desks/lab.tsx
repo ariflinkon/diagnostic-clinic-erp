@@ -3,6 +3,7 @@ import { api, Refusal, useLoad } from '../lib/api';
 import { clock, day, digits, en, minutes, type Person, sexName, t, useMay, useShared, when } from '../lib/base';
 import { useKeys, useScan } from '../lib/keys';
 import { forget, keep, kept } from '../lib/offline';
+import { Special } from '../parts/special';
 import { Icon, Tube } from '../parts/icon';
 import { type Way } from '../parts/path';
 import { Dialog, fail, Field, Flag, Form, RangeLine, State, tell, useBusy } from '../parts/ui';
@@ -109,6 +110,7 @@ export function Entry({ id, next, changed, steps }: { id: number; next: () => vo
                             <td className="w-52 py-1">{r && !changedHere ? <span className="flex items-center gap-2"><Flag flag={r.flag} /><RangeLine width={110} row={{ value: r.value, range: r.range, before: f.before }} /></span> : null}{r?.delta_open && <Delta id={r.id} done={(x) => { got.set(x); changed(); }} text={r.delta ?? ''} />}</td>
                         </tr>];
                 })}</tbody></table>
+                <Special order={id} dept={o.test.dept} outside={o.state === 'outside' || o.fields.some((f) => f.result?.source === 'outside')} />
                 <div className="mt-4"><Field label={t('মন্তব্য (রিপোর্টে ছাপা হবে)', 'Comment, printed on the report')}>{(i) => <textarea id={i} data-v className="in" disabled={!open} value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => !e.shiftKey && enter(e)} />}</Field></div>
                 <div className="glove sticky bottom-0 mt-3 flex flex-wrap gap-2 bg-sheet py-3">
                     {open && (dirty || o.state !== 'entered') && <button data-save className="do" disabled={busy || !dirty} onClick={() => save(o.state !== 'entered' && steps === 2 ? next : undefined)}>{t('ফল রাখুন', 'Save the results')}</button>}

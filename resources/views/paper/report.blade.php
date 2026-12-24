@@ -23,6 +23,8 @@
 @if($row['note'])<tr><td colspan="6" style="font-size:8pt;color:#444">{{ $row['name'] }}: {{ $row['note'] }}</td></tr>@endif @endif
 @endforeach</tbody></table>
 @endif
+@isset($r['pregnancy'])<div style="margin-top:2mm;font-size:10pt"><b>Gestational age</b> {{ $r['pregnancy']['weeks_now'] }} weeks {{ $r['pregnancy']['days_now'] }} days · <b>EDD</b> {{ $r['pregnancy']['due'] }} · by {{ $r['pregnancy']['basis'] === 'lmp' ? 'LMP '.$r['pregnancy']['from'] : 'ultrasound measurement'.(isset($r['pregnancy']['scan_on']) ? ' of '.$r['pregnancy']['scan_on'] : '') }}</div>@endisset
+@isset($r['tissue'])<div style="margin-top:2mm;font-size:9.5pt">Lab no. <b>{{ $r['tissue']['lab_no'] }}</b>@if($r['tissue']['blocks']) · Blocks {{ collect($r['tissue']['blocks'])->map(fn ($b) => $b['name'].' ('.($b['slides'] ?? 1).')')->implode(', ') }}@endif</div>@endisset
 @foreach($r['sections'] ?? [] as $s)<div style="margin-top:2.5mm;font-size:10.5pt"><b>{{ $s['title'] }}</b><br>{!! nl2br(e($s['text'])) !!}</div>@endforeach
 @isset($r['culture'])<div style="margin-top:2mm;font-size:10pt"><b>{{ $r['culture']['final'] ? 'Final report' : 'Interim report' }}</b> · Guideline: {{ $r['culture']['guideline'] ?: '…' }}
 @foreach($r['culture']['organisms'] as $o)<div style="margin-top:2mm"><b>{{ $o['name'] }}</b> {{ $o['count'] ?? '' }}</div><table class="res" width="70%" style="border-collapse:collapse;font-size:9.5pt"><tr><th>Antibiotic</th><th>S / I / R</th></tr>@foreach($o['drugs'] as $d)<tr><td>{{ $d['name'] }}</td><td><b>{{ $d['sir'] }}</b></td></tr>@endforeach</table>@endforeach</div>@endisset

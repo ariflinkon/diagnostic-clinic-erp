@@ -75,8 +75,9 @@ class ReportController extends Controller
         $data = $request->validate(['pin' => 'nullable|string', 'values' => 'array', 'values.*' => 'nullable|string|max:2000', 'reason' => 'required|string|min:5|max:500', 'comment' => 'nullable|string|max:3000', 'signers' => 'array', 'signers.*' => 'integer']);
         $report = Report::findOrFail($id);
         $this->mayOpen($report->order);
+        $written = $request->has('written') && $report->order->test->kind === 'imaging' ? ImagingController::written(new Request([], (array) $request->input('written'))) : null;
 
-        return response()->json($this->desk->correct($report, array_filter(array_map(fn ($v) => (string) $v, $data['values'] ?? []), fn ($v) => $v !== ''), $data['reason'], $data['pin'] ?? null, $data['signers'] ?? [], $data['comment'] ?? null)->only(['id', 'no', 'version', 'state']), 201);
+        return response()->json($this->desk->correct($report, array_filter(array_map(fn ($v) => (string) $v, $data['values'] ?? []), fn ($v) => $v !== ''), $data['reason'], $data['pin'] ?? null, $data['signers'] ?? [], $data['comment'] ?? null, $written)->only(['id', 'no', 'version', 'state']), 201);
     }
 
     public function withdraw(Request $request, int $id): JsonResponse

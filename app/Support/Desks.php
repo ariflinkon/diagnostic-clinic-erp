@@ -14,7 +14,10 @@ final class Desks
         'samples' => ['নমুনা', 'Samples', ['sample.take', 'sample.receive'], 'lab'],
         'lab' => ['ল্যাব', 'Laboratory', ['result.write'], 'lab'],
         'sign' => ['যাচাই ও সই', 'Verify & sign', ['report.approve'], 'lab'],
+        'imaging' => ['ইমেজিং', 'Imaging', ['imaging.view', 'imaging.own'], 'lab'],
         'delivery' => ['ডেলিভারি', 'Delivery', ['deliver'], 'lab'],
+        'serials' => ['সিরিয়াল', 'Serials', ['serial'], null],
+        'doctor' => ['ডাক্তার', 'Doctor', ['visit'], null],
     ];
 
     /** @return list<array{key: string, name: string, name_en: string}> */

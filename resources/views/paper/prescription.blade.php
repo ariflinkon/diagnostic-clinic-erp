@@ -1,0 +1,15 @@
+@php($m = $v->doctor->member)
+@if($pad['mode'] !== 'pad')<table width="100%" style="border-bottom:0.4mm solid #221A1D"><tr><td width="58%" style="padding-bottom:3mm;vertical-align:top"><b style="font-size:15pt">{{ $m->name }}</b><br><span style="font-size:9.5pt">{{ $m->degrees }}<br>{{ $m->title }}@if($m->bmdc_no)<br>BMDC Reg. No. {{ $m->bmdc_no }}@endif @if($pad['head'])<br>{!! nl2br(e($pad['head'])) !!}@endif</span></td>
+<td align="right" style="padding-bottom:3mm;font-size:9.5pt;vertical-align:top"><b>{{ $org->name }}</b><br>{{ $org->address }}<br>{{ $org->phone }}@if($pad['chamber'])<br>{!! nl2br(e($pad['chamber'])) !!}@endif @if($org->is_demo)<br>নমুনা, রোগীর কাজে নয়@endif</td></tr></table>@endif
+<table width="100%" style="font-size:10pt;border-bottom:0.15mm solid #888"><tr><td style="padding:1.5mm 0"><b>{{ $v->patient->name }}</b></td><td>{{ $v->patient->age() }}</td><td>{{ ['male' => 'পুরুষ', 'female' => 'নারী', 'other' => 'অন্যান্য'][$v->patient->sex] ?? '' }}</td><td>{{ $v->patient->code }}</td><td align="right">{{ ($v->finished_at ?? now())->format('d/m/Y') }}</td></tr></table>
+@if($v->patient->allergies)<div style="font-size:9.5pt;margin-top:1.5mm;border:0.3mm solid #221A1D;padding:1mm 2mm"><b>অ্যালার্জি:</b> {{ $v->patient->allergies }}</div>@endif
+<table width="100%" style="margin-top:3mm;font-size:10pt"><tr><td width="33%" style="vertical-align:top;border-right:0.15mm solid #888;padding-right:3mm">
+@foreach(['complaints' => 'C/C', 'examination' => 'O/E'] as $k => $t)@if($v->$k)<b>{{ $t }}</b><br>{!! nl2br(e($v->$k)) !!}<br><br>@endif @endforeach
+@if($v->vitals)@foreach(array_filter($v->vitals) as $k => $x){{ ['bp' => 'BP', 'pulse' => 'Pulse', 'temp' => 'Temp', 'weight' => 'Weight', 'height' => 'Height', 'spo2' => 'SpO₂'][$k] ?? $k }}: {{ $x }}<br>@endforeach<br>@endif
+@if($v->diagnosis)<b>Dx</b><br>{!! nl2br(e($v->diagnosis)) !!}<br><br>@endif
+@if($tests->isNotEmpty())<b>Tests</b><br>@foreach($tests as $x){{ $x }}<br>@endforeach<span style="font-size:8pt;color:#444">টেস্ট আপনার পছন্দের যেকোনো জায়গায় করাতে পারেন।</span>@endif</td>
+<td style="vertical-align:top;padding-left:5mm"><b style="font-size:15pt">Rx</b>
+<table width="100%" style="font-size:10.5pt">@foreach($v->medicines ?? [] as $i => $x)<tr><td width="7mm" style="vertical-align:top;padding-top:2.5mm">{{ $i + 1 }}.</td><td style="padding-top:2.5mm"><b>{{ $x['name'] }}</b>@if($x['generic'] ?? null) <span style="font-size:8.5pt;color:#444">({{ $x['generic'] }})</span>@endif<br>{{ implode('  ·  ', array_filter([$x['dose'] ?? null, $x['when'] ?? null, $x['days'] ?? null, $x['note'] ?? null])) }}</td></tr>@endforeach</table>
+@if($v->advice)<div style="margin-top:6mm"><b>পরামর্শ</b><br>{!! nl2br(e($v->advice)) !!}</div>@endif
+@if($v->follow_up)<div style="margin-top:4mm"><b>আবার আসবেন:</b> {{ \App\Domain\Digits::bn($v->follow_up->format('d/m/Y')) }}</div>@endif</td></tr></table>
+<div style="margin-top:20mm;text-align:right;font-size:9.5pt">_________________________<br>{{ $m->name }}</div>

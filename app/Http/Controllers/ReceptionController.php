@@ -90,16 +90,25 @@ class ReceptionController extends Controller
         return response()->json(['ok' => true]);
     }
 
+    /** The percentage of a card, so the sum on the screen is the one the server will reach. */
+    public function card(string $code): JsonResponse
+    {
+        $card = \App\Models\Card::where('code', strtoupper(trim($code)))->where('active', true)->first() ?? throw new Refused('এই নম্বরের কার্ড নেই বা বন্ধ করা হয়েছে।', 'CARD', status: 404);
+        $card->until->endOfDay()->isPast() && throw new Refused('কার্ডের মেয়াদ শেষ।', 'CARD_ENDED');
+
+        return response()->json(['percent' => rtrim(rtrim((string) $card->percent, '0'), '.'), 'name' => $card->name]);
+    }
+
     public function store(Request $request): JsonResponse
     {
         $practice = $request->boolean('practice');
         $practice || Access::mustBeOpen(Tenant::org());
         $counter = Shell::counter($request) ?? throw new Refused('এই কম্পিউটার কোনো কাউন্টারে যুক্ত নয়। মালিক বা ম্যানেজার একবার যুক্ত করে দিলেই চলবে।', 'NO_COUNTER');
         $data = $request->validate([
-            'uuid' => 'required|uuid', 'patient_id' => 'nullable|integer', 'patient' => 'required_without:patient_id|array', 'items' => 'required|array|min:1|max:60', 'items.*.type' => 'required|in:test,panel', 'items.*.id' => 'required|integer',
+            'uuid' => 'required|uuid', 'patient_id' => 'nullable|integer', 'patient' => 'required_without:patient_id|array', 'items' => 'required|array|min:1|max:60', 'items.*.type' => 'required|in:test,panel,fee', 'items.*.id' => 'required|integer',
             'discounts' => 'array|max:5', 'discounts.*.kind' => 'required|in:percent,amount', 'discounts.*.value' => 'required', 'discounts.*.dept' => 'nullable|in:pathology,imaging', 'discount_reason' => 'nullable|string|max:300',
             'payments' => 'array|max:4', 'payments.*.uuid' => 'required|uuid', 'payments.*.method' => 'required|in:cash,bkash,nagad,card,bank', 'payments.*.amount' => 'required|integer|min:1', 'payments.*.ref' => 'nullable|string|max:60',
-            'urgent' => 'boolean', 'source' => 'in:self,doctor,old,online', 'referrer_id' => ['nullable', Valid::exists('referrers', 'id')->where('org_id', Tenant::id())], 'corporate_id' => ['nullable', Valid::exists('corporates', 'id')->where('org_id', Tenant::id())],
+            'card' => 'nullable|string|max:12', 'visit_id' => 'nullable|integer', 'urgent' => 'boolean', 'source' => 'in:self,doctor,old,online', 'referrer_id' => ['nullable', Valid::exists('referrers', 'id')->where('org_id', Tenant::id())], 'corporate_id' => ['nullable', Valid::exists('corporates', 'id')->where('org_id', Tenant::id())],
             'price_list' => 'in:general,corporate,night', 'pregnant' => 'nullable|boolean', 'expected_net' => 'nullable|integer', 'practice' => 'boolean', 'receipt_code' => 'nullable|digits:6', 'offline' => 'nullable|array', 'offline.seq' => 'required_with:offline|integer', 'offline.at' => 'required_with:offline|date',
         ]);
         if (isset($data['patient'])) {

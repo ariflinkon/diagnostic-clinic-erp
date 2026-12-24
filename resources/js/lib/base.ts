@@ -3,7 +3,7 @@ import { usePage } from '@inertiajs/react';
 export type Desk = { key: string; name: string; name_en: string };
 export type Work = {
     me: { id: number; name: string; roles: string[]; may: string[]; has_pin: boolean; discount_limit: string };
-    org: { id: number; name: string; kind: string; demo: boolean; share: boolean; lock_minutes: number; steps: number; setup_done: boolean };
+    org: { id: number; name: string; kind: string; demo: boolean; share: boolean; lock_minutes: number; home: boolean; steps: number; setup_done: boolean };
     counter: { id: number; letter: string; name: string; next_bill: number; branch_id: number } | null;
     desks: Desk[];
     access: { state: 'active' | 'grace' | 'ended' | 'none'; ends_at: number | null; trial: boolean; plan: string | null };

@@ -1,12 +1,16 @@
 <?php
 
+use App\Http\Controllers\DoctorController;
+use App\Http\Controllers\ImagingController;
 use App\Http\Controllers\LabController;
 use App\Http\Controllers\OpenController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ReceptionController;
 use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SerialController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\SpecialController;
 use App\Http\Controllers\ThingsController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,6 +25,12 @@ Route::get('tv/{key}', [OpenController::class, 'tv'])->name('tv');
 Route::get('tv/{key}/now', [OpenController::class, 'tvData'])->name('tv.data');
 Route::get('tv/{key}/sound/{name}', [OpenController::class, 'sound'])->name('tv.sound');
 Route::get('fees/{key}', [OpenController::class, 'fees'])->name('fees');
+Route::middleware('throttle:open')->group(function () {
+    Route::get('s/{key}', [SerialController::class, 'page'])->name('serial.page');
+    Route::post('s/{key}', [SerialController::class, 'book'])->name('serial.book');
+    Route::get('q/{token}', [SerialController::class, 'mine'])->name('serial.mine');
+    Route::post('q/{token}', [SerialController::class, 'cancel'])->name('serial.cancel');
+});
 
 // ---------------------------------------------------------------- signing in, on the website
 Route::get('login', [SessionController::class, 'login'])->name('login');
@@ -51,6 +61,7 @@ Route::middleware('work')->group(function () {
         Route::middleware('work:bill.create|bill.view|deliver')->group(function () {
             Route::get('catalogue', [ReceptionController::class, 'catalogue']);
             Route::get('bills', [ReceptionController::class, 'index']);
+            Route::get('cards/{code}', [ReceptionController::class, 'card']);
             Route::get('bills/{id}', [ReceptionController::class, 'get'])->whereNumber('id');
             Route::get('find', [ReceptionController::class, 'find']);
             Route::get('bills/{bill}/receipt', [ReportController::class, 'receipt'])->whereNumber('bill');
@@ -128,6 +139,62 @@ Route::middleware('work')->group(function () {
             Route::get('reports/{id}/scan', [ReportController::class, 'scan'])->whereNumber('id');
             Route::post('scans', [ReportController::class, 'addScan']);
             Route::post('reports/{id}/signed', [ReportController::class, 'signed']);
+        });
+
+        // imaging
+        Route::prefix('imaging')->group(function () {
+            Route::middleware('work:imaging.view|imaging.own')->group(function () {
+                Route::get('/', [ImagingController::class, 'index']);
+                Route::get('{id}', [ImagingController::class, 'show'])->whereNumber('id');
+                Route::get('{id}/pictures/{no}', [ImagingController::class, 'picture'])->whereNumber(['id', 'no']);
+            });
+            Route::post('{id}/schedule', [ImagingController::class, 'schedule'])->middleware('work:imaging.take|imaging.view');
+            Route::post('{id}/take', [ImagingController::class, 'take'])->middleware('work:imaging.take|imaging.write');
+            Route::middleware('work:imaging.write')->post('{id}', [ImagingController::class, 'write']);
+            Route::middleware('work:imaging.write|imaging.take')->group(function () {
+                Route::post('{id}/pictures', [ImagingController::class, 'addPicture']);
+                Route::post('{id}/pictures/{no}/drop', [ImagingController::class, 'dropPicture'])->whereNumber('no');
+            });
+        });
+        Route::get('earnings', [ImagingController::class, 'earnings'])->middleware('work:earnings.own');
+
+        // work with a form of its own
+        Route::middleware('work:result.write|report.approve')->group(function () {
+            Route::get('orders/{id}/special', [SpecialController::class, 'special']);
+            Route::post('orders/{id}/culture', [SpecialController::class, 'culture']);
+            Route::post('orders/{id}/tissue', [SpecialController::class, 'tissue']);
+            Route::post('orders/{id}/tissue/picture', [SpecialController::class, 'tissuePicture']);
+            Route::post('orders/{id}/paper', [SpecialController::class, 'addPaper']);
+        });
+        Route::get('papers/{id}', [SpecialController::class, 'paper'])->whereNumber('id');
+        Route::get('homes', [SpecialController::class, 'homes'])->middleware('work:sample.take');
+        Route::post('bills/{id}/home', [SpecialController::class, 'planHome'])->middleware('work:bill.create');
+        Route::post('homes/{id}', [SpecialController::class, 'endHome'])->middleware('work:sample.take');
+        Route::middleware('work:books.view|bill.approve')->group(function () {
+            Route::get('companies', [SpecialController::class, 'companies']);
+            Route::get('companies/{id}/statement', [SpecialController::class, 'statement']);
+            Route::post('companies/{id}/receive', [SpecialController::class, 'receive'])->middleware('work:pay');
+        });
+
+        // serials and doctors
+        Route::middleware('work:serial')->group(function () {
+            Route::get('serials', [DoctorController::class, 'board']);
+            Route::post('serials', [DoctorController::class, 'book']);
+            Route::post('serials/{id}/step', [DoctorController::class, 'step']);
+            Route::post('doctors/{id}/late', [DoctorController::class, 'late']);
+        });
+        Route::middleware('work:bill.create')->group(function () {
+            Route::get('doctor-todo', [DoctorController::class, 'todo']);
+            Route::post('follow/{id}', [DoctorController::class, 'told']);
+        });
+        Route::middleware('work:visit')->group(function () {
+            Route::get('test-names', [DoctorController::class, 'tests']);
+            Route::get('doctor', [DoctorController::class, 'mine']);
+            Route::post('doctor', [DoctorController::class, 'saveOwn']);
+            Route::post('visits/open/{serial}', [DoctorController::class, 'open']);
+            Route::post('visits/{id}', [DoctorController::class, 'save'])->whereNumber('id');
+            Route::get('visits/{id}/paper', [DoctorController::class, 'prescription']);
+            Route::get('visits/report/{id}', [DoctorController::class, 'report']);
         });
 
         // lists and settings

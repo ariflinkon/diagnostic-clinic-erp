@@ -22,6 +22,21 @@ export const GUIDES: Record<string, () => Guide> = {
         steps: [t('J ও K দিয়ে পরের ও আগের রিপোর্ট।', 'J and K move through the list.'), t('ডানে কোনো বাধা লেখা থাকলে আগে সেটি মেটান।', 'Clear what stands on the right first.'), t('Enter চেপে PIN দিন। রিপোর্ট অনুমোদন হলো।', 'Press Enter and give your PIN.'), t('P চেপে ছাপুন, হাতে সই করুন। সই করা কাগজের ছবি "সই করা কাগজ" থেকে দিলে QR দেখে নিজেই জায়গামতো বসবে।', 'P prints it. Sign by hand; give the picture under "Signed papers" and the QR finds its place.')],
         stuck: [[t('অনুমোদনের পরে ভুল পেলে?', 'A mistake after approval?'), t('রিপোর্ট বদলায় না। "সংশোধন" চাপলে নতুন সংস্করণ হয়, আর পুরোনোটি যিনি নিয়েছেন তাঁকে জানানোর তালিকা তৈরি হয়।', 'The report never changes. "Correct" makes a new version and lists who must be told.')]],
     }),
+    imaging: () => ({
+        title: t('ইমেজিং', 'Imaging'), why: t('ছবি নেওয়া থেকে রিপোর্ট লেখা, একই তালিকায়।', 'From taking the picture to writing the report, in one list.'),
+        steps: [t('রোগীর নাম মিলিয়ে "ছবি নেওয়া হলো" চাপুন। এক্স-রে ও সিটিতে গর্ভবতী কি না আগে জিজ্ঞেস করুন।', 'Check the name and press "Picture taken". Before X-ray and CT, ask about pregnancy.'), t('নিজের template বাছুন, মাপ বসান, আর যা পেয়েছেন লিখুন।', 'Choose your template, fill the measurements and write what you found.'), t('রেখে দিলে যাচাই ও সইয়ের ডেস্কে যায়।', 'Once saved it goes to the signing desk.')],
+        stuck: [[t('সই হচ্ছে না?', 'It cannot be signed?'), t('ফাঁকা মাপের ঘর আর "সব দেখা হয়েছে" টিকটি দেখুন।', 'Look for an empty measurement and the tick that all was seen.')]],
+    }),
+    serials: () => ({
+        title: t('ডাক্তারের সিরিয়াল', 'Serials'), why: t('কে কত নম্বরে, কখন দেখানো হবে, সব এক তালিকায়।', 'Who has which number and about when, in one list.'),
+        steps: [t('F2 চেপে ফোন বা নাম লিখুন, সিরিয়াল দিন।', 'Press F2, type a phone or name, and give the serial.'), t('রোগী এলে "এসেছেন" চাপুন। আগে আসা রোগী আগে ডাক পান।', 'Press "Is here" when the patient comes. Those who are here are called first.'), t('ফি নিলে রসিদ সঙ্গে সঙ্গে ছাপা হয়।', 'Taking the fee prints a receipt at once.')],
+        stuck: [[t('ডাক্তার দেরি করছেন?', 'The doctor is late?'), t('"দেরি বা ছুটি" চাপুন। যাঁদের ফোন করতে হবে তাঁদের তালিকা আসবে।', 'Press "Late or away" and get the list of people to ring.')]],
+    }),
+    doctor: () => ({
+        title: t('রোগী দেখা', 'Seeing patients'), why: t('আগের ফল, আগের ব্যবস্থাপত্র আর নতুন লেখা এক পাতায়।', 'Earlier results, earlier prescriptions and the new one on one page.'),
+        steps: [t('F2 চাপলে পরের রোগী খোলে।', 'F2 opens the next patient.'), t('ওষুধের নামের দুই অক্ষর লিখে Enter। নিয়ম আপনি একবার লিখে তালিকায় রাখলে পরের বার নিজে আসবে।', 'Two letters of a medicine and Enter. What you once kept in your list comes back.'), t('F9 চাপলে ব্যবস্থাপত্র ছাপা হয়, আর লেখা টেস্ট রিসেপশনে চলে যায়।', 'F9 prints, and the tests you wrote go to the reception.')],
+        stuck: [[t('ওষুধ নিজে থেকে আসে না?', 'No medicine is offered?'), t('সফটওয়্যার কোনো ওষুধ বা ডোজ বলে না। নামের পাশে + চেপে নিজের তালিকা বানান।', 'The software never suggests a medicine or dose. Press + beside a name to build your own list.')]],
+    }),
     delivery: () => ({
         title: t('ডেলিভারি', 'Delivery'), why: t('রসিদ স্ক্যান করলেই জানা যায় কী তৈরি, কত বাকি।', 'A scan of the receipt says what is ready and what is due.'),
         steps: [t('রসিদ স্ক্যান করুন, বা ফোন নম্বর লিখুন।', 'Scan the receipt or type the phone.'), t('বাকি থাকলে আগে নিন।', 'Take the due first.'), t('F10 চেপে ছাপুন, সই নিন।', 'F10 prints; have it signed.'), t('কে নিলেন লিখে F9 চাপুন।', 'Write who takes it and press F9.')],
