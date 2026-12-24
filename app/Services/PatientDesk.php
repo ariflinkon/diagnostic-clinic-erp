@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\DB;
 final class PatientDesk
 {
     /** Tables that name a patient. Merging moves these rows, and separating them moves the same rows back. */
-    private const TABLES = ['bills', 'samples', 'orders', 'results', 'criticals', 'reports'];
+    private const TABLES = ['bills', 'samples', 'orders', 'results', 'criticals', 'reports', 'studies', 'serials', 'visits', 'admissions', 'wishes'];
 
     /** @param array{name: string, phone?: ?string, sex?: ?string, age?: ?string, born_on?: ?string, same?: ?bool} $data */
     public function create(array $data): Patient

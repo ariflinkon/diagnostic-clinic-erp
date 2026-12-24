@@ -1,0 +1,3 @@
+@extends('open.frame')
+@push('head')<style>main{max-width:none;columns:3 380px;column-gap:40px}h2{font-size:24px;break-after:avoid;border-bottom:2px solid var(--ink);margin:0 0 4px}div.g{margin-bottom:24px}.f{display:flex;justify-content:space-between;gap:16px;border-bottom:1px solid var(--line);padding:4px 0;break-inside:avoid;font-feature-settings:"tnum"}</style><meta http-equiv="refresh" content="900">@endpush
+@section('body')<header><b>{{ $org->name }}</b><span>পরীক্ষার ফি</span></header><main>@foreach($groups as $name => $rows)<div class="g"><h2>{{ $name }}</h2>@foreach($rows as $r)<div class="f"><span>{{ $r['name'] }}</span><b>{{ \App\Domain\Money::show($r['price']) }}</b></div>@endforeach</div>@endforeach</main>@endsection

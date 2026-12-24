@@ -84,8 +84,9 @@ final class Paper
         foreach ($reports->values() as $i => $report) {
             $data = ['r' => $report->snapshot, 'report' => $report, 'pad' => $printed, 'small' => $small, 'copy' => $copy || $report->printed > 0, 'logo' => $logo, 'check' => route('report.check', $report->check_code), 'pictures' => $this->pictures($report->snapshot)];
             $pdf->SetHTMLHeader(self::signs(view('paper.report-head', $data)->render()));
-            $pdf->SetHTMLFooter(self::signs(view('paper.report-foot', $data)->render()));
             $i === 0 ? $pdf->AddPage() : $pdf->AddPageByArray(['resetpagenum' => 1]);
+            // Only now: a footer set before the new page would close the page of the report before, with the wrong QR on it.
+            $pdf->SetHTMLFooter(self::signs(view('paper.report-foot', $data)->render()));
             $pdf->WriteHTML(self::signs(view('paper.report', $data)->render()));
             $report->increment('printed');
         }

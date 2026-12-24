@@ -1,7 +1,165 @@
 <?php
 
+use App\Http\Controllers\LabController;
+use App\Http\Controllers\OpenController;
+use App\Http\Controllers\PageController;
+use App\Http\Controllers\ReceptionController;
+use App\Http\Controllers\ReportController;
+use App\Http\Controllers\SessionController;
+use App\Http\Controllers\SettingsController;
+use App\Http\Controllers\ThingsController;
 use Illuminate\Support\Facades\Route;
 
-Route::get('/', function () {
-    return view('welcome');
+// ---------------------------------------------------------------- without an account
+Route::middleware('throttle:open')->group(function () {
+    Route::get('r/{token}', [OpenController::class, 'link'])->name('patient.link');
+    Route::post('r/{token}', [OpenController::class, 'open'])->name('patient.open');
+    Route::get('r/{token}/{report}', [OpenController::class, 'file'])->whereNumber('report')->name('patient.file');
+    Route::get('v/{code}', [OpenController::class, 'check'])->name('report.check');
+});
+Route::get('tv/{key}', [OpenController::class, 'tv'])->name('tv');
+Route::get('tv/{key}/now', [OpenController::class, 'tvData'])->name('tv.data');
+Route::get('tv/{key}/sound/{name}', [OpenController::class, 'sound'])->name('tv.sound');
+Route::get('fees/{key}', [OpenController::class, 'fees'])->name('fees');
+
+// ---------------------------------------------------------------- signing in, on the website
+Route::get('login', [SessionController::class, 'login'])->name('login');
+Route::get('sso', [SessionController::class, 'sso'])->name('sso');
+Route::get('join/{token}', [SessionController::class, 'invitation'])->name('invitation');
+Route::get('demo/{role?}', [PageController::class, 'demo'])->middleware('throttle:30,1')->name('demo');
+
+Route::middleware('work')->group(function () {
+    Route::get('/', [SessionController::class, 'start'])->name('home');
+    Route::post('logout', [SessionController::class, 'logout'])->name('logout');
+    Route::post('org', [SessionController::class, 'change'])->name('org.change');
+    Route::get('setup', [PageController::class, 'setup'])->middleware('work:settings')->name('setup');
+    Route::get('settings/{part?}', [PageController::class, 'settings'])->name('settings');
+    Route::get('learn/{desk?}', [PageController::class, 'learn'])->name('learn');
+    Route::get('desk/{desk}', [PageController::class, 'desk'])->name('desk');
+
+    Route::prefix('api')->group(function () {
+        Route::name('pin.')->group(function () {
+            Route::get('people', [SessionController::class, 'people'])->name('people');
+            Route::post('lock', [SessionController::class, 'lock'])->name('lock');
+            Route::post('enter', [SessionController::class, 'enter'])->name('enter');
+        });
+        Route::post('pin', [SessionController::class, 'pin']);
+        Route::post('locale', [SessionController::class, 'locale']);
+        Route::post('pair', [SessionController::class, 'pair'])->middleware('work:settings|staff|bill.approve');
+
+        // reception
+        Route::middleware('work:bill.create|bill.view|deliver')->group(function () {
+            Route::get('catalogue', [ReceptionController::class, 'catalogue']);
+            Route::get('bills', [ReceptionController::class, 'index']);
+            Route::get('bills/{id}', [ReceptionController::class, 'get'])->whereNumber('id');
+            Route::get('find', [ReceptionController::class, 'find']);
+            Route::get('bills/{bill}/receipt', [ReportController::class, 'receipt'])->whereNumber('bill');
+        });
+        Route::get('bills/{bill}/labels', [ReportController::class, 'labels'])->middleware('work:bill.create|sample.take|sample.receive');
+        Route::post('bills', [ReceptionController::class, 'store'])->middleware('work:bill.create');
+        Route::post('bills/{id}/pay', [ReceptionController::class, 'pay'])->middleware('work:pay');
+        Route::post('bills/{id}/cancel', [ReceptionController::class, 'askCancel'])->middleware('work:bill.ask|bill.cancel');
+        Route::post('bills/{id}/refund', [ReceptionController::class, 'refund'])->middleware('work:bill.cancel|bill.refund');
+        Route::post('bills/{bill}/link', [ReportController::class, 'newLink'])->middleware('work:deliver');
+        Route::get('asks', [ReceptionController::class, 'asks'])->middleware('work:bill.approve');
+        Route::post('asks/{id}', [ReceptionController::class, 'decide'])->middleware('work:bill.approve');
+        Route::get('patients', [ReceptionController::class, 'patients'])->middleware('work:patient.view');
+        Route::post('patients/{id?}', [ReceptionController::class, 'savePatient'])->whereNumber('id')->middleware('work:patient.write');
+        Route::post('patients/merge', [ReceptionController::class, 'merge'])->middleware('work:patient.write');
+        Route::post('patients/{id}/separate', [ReceptionController::class, 'separate'])->middleware('work:patient.write');
+        Route::middleware('work:shift')->group(function () {
+            Route::get('shift', [ReceptionController::class, 'shift']);
+            Route::post('shift', [ReceptionController::class, 'openShift']);
+            Route::post('shift/{id}/close', [ReceptionController::class, 'closeShift']);
+        });
+        Route::middleware('work:bill.create|sample.take|serial|imaging.take')->group(function () {
+            Route::get('queue', [ReceptionController::class, 'queue']);
+            Route::post('queue/{line}', [ReceptionController::class, 'token']);
+            Route::post('queue/{line}/next', [ReceptionController::class, 'nextToken']);
+        });
+
+        // samples and laboratory
+        Route::middleware('work:sample.view')->group(function () {
+            Route::get('samples', [LabController::class, 'samples']);
+            Route::get('samples/{barcode}', [LabController::class, 'scan'])->where('barcode', '[0-9]+');
+        });
+        Route::post('samples/{barcode}/{step}', [LabController::class, 'step'])->where('barcode', '[0-9]+')->middleware('work:sample.take|sample.receive');
+        Route::middleware('work:result.write')->group(function () {
+            Route::get('stored', [LabController::class, 'stored']);
+            Route::get('rack', [LabController::class, 'rack']);
+            Route::get('outside', [LabController::class, 'outsideLabs']);
+            Route::get('orders/{id}', [LabController::class, 'order'])->whereNumber('id');
+            Route::post('orders/{id}/results', [LabController::class, 'enter']);
+            Route::post('orders/{id}/verify', [LabController::class, 'verify'])->middleware('work:result.verify');
+            Route::post('orders/{id}/repeat', [LabController::class, 'repeat']);
+            Route::post('orders/{id}/outside', [LabController::class, 'sendOutside']);
+            Route::post('results/{id}/checked', [LabController::class, 'acceptDelta'])->middleware('work:result.verify');
+            Route::get('machines', [LabController::class, 'machines']);
+            Route::get('machine-results', [LabController::class, 'machineResults']);
+            Route::post('machine-results/{id}/{what}', [LabController::class, 'handle'])->whereIn('what', ['accept', 'dismiss']);
+            Route::post('machines/{id}/message', [LabController::class, 'message']);
+        });
+        Route::middleware('work:qc.run')->group(function () {
+            Route::get('machines/{machine}/controls', [LabController::class, 'controls']);
+            Route::post('machines/{machine}/controls', [LabController::class, 'runControl']);
+            Route::post('control-runs/{run}/fix', [LabController::class, 'fixControl']);
+        });
+        Route::get('criticals', [LabController::class, 'criticals'])->middleware('work:critical');
+        Route::post('criticals/{id}/call', [LabController::class, 'call'])->middleware('work:critical');
+
+        // verify, sign, hand over
+        Route::middleware('work:report.approve')->group(function () {
+            Route::get('sign', [ReportController::class, 'waiting']);
+            Route::get('sign/{id}', [ReportController::class, 'review'])->whereNumber('id');
+            Route::get('sign/{id}/paper', [ReportController::class, 'preview'])->whereNumber('id');
+            Route::post('sign/{id}', [ReportController::class, 'approve']);
+            Route::post('reports/{id}/correct', [ReportController::class, 'correct']);
+            Route::post('reports/{id}/withdraw', [ReportController::class, 'withdraw']);
+        });
+        Route::middleware('work:deliver')->group(function () {
+            Route::get('delivery/{bill}', [ReportController::class, 'delivery'])->whereNumber('bill');
+            Route::get('to-tell', [ReportController::class, 'toTell']);
+            Route::post('to-tell/{id}', [ReportController::class, 'told']);
+            Route::post('deliver', [ReportController::class, 'deliver']);
+        });
+        Route::middleware('work:deliver|report.approve')->group(function () {
+            Route::get('reports/print', [ReportController::class, 'print']);
+            Route::get('reports/{id}/scan', [ReportController::class, 'scan'])->whereNumber('id');
+            Route::post('scans', [ReportController::class, 'addScan']);
+            Route::post('reports/{id}/signed', [ReportController::class, 'signed']);
+        });
+
+        // lists and settings
+        Route::get('things/{name}', [ThingsController::class, 'index']);
+        Route::post('things/{name}/{id?}', [ThingsController::class, 'save'])->whereNumber('id');
+        Route::middleware('work:range.propose|range.approve|settings')->group(function () {
+            Route::get('tests/{test}/fields', [SettingsController::class, 'fields']);
+        });
+        Route::post('fields/{field}/ranges', [SettingsController::class, 'proposeRange'])->middleware('work:range.propose');
+        Route::post('ranges/{id}/approve', [SettingsController::class, 'approveRange'])->middleware('work:range.approve');
+        Route::get('settings', [SettingsController::class, 'show'])->middleware('work:settings|qc.manage');
+        Route::post('settings', [SettingsController::class, 'save'])->middleware('work:settings|qc.manage');
+        Route::middleware('work:settings')->group(function () {
+            Route::post('logo', [SettingsController::class, 'logo']);
+            Route::post('sound', [SettingsController::class, 'sound']);
+            Route::get('setup/tests', [SettingsController::class, 'catalogue']);
+            Route::post('setup/tests', [SettingsController::class, 'install']);
+            Route::post('setup/done', [SettingsController::class, 'finish']);
+            Route::get('prices', [SettingsController::class, 'prices']);
+            Route::post('prices', [SettingsController::class, 'savePrices']);
+            Route::post('tests/{test}/fields/{id?}', [SettingsController::class, 'saveField']);
+            Route::post('counters/{id?}', [SettingsController::class, 'counter']);
+            Route::get('test-print', [SettingsController::class, 'testPrint']);
+            Route::get('imports', [SettingsController::class, 'imports']);
+            Route::post('imports', [SettingsController::class, 'import']);
+            Route::post('imports/{id}/run', [SettingsController::class, 'runImport']);
+            Route::post('imports/{id}/undo', [SettingsController::class, 'undoImport']);
+        });
+        Route::post('members/{member}/invite', [SettingsController::class, 'invite'])->middleware('work:staff');
+        Route::middleware('work:machine.manage|qc.manage')->group(function () {
+            Route::post('machines/{id}/pair', [SettingsController::class, 'pairMachine']);
+            Route::get('machines/{id}/notes', [SettingsController::class, 'machineNotes']);
+            Route::post('machines/{id}/notes', [SettingsController::class, 'machineNote']);
+        });
+    });
 });

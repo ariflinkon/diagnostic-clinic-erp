@@ -56,4 +56,10 @@ final class PriceList
             ->concat(Panel::where('active', true)->orderBy('code')->get()->map(fn (Panel $p) => ['type' => 'panel', 'id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'dept' => $tests->firstWhere('id', $p->test_ids[0] ?? 0)?->dept ?? 'pathology',
                 'price' => $price('panel', $p->id, $p->code), 'tests' => $p->test_ids]))->values()->all();
     }
+
+    /** The list that hangs on the wall: names and today's prices by department. Special tests are left to the desk. @return array<string, list<array{name: string, price: int}>> */
+    public static function board(?int $branch = null): array
+    {
+        return collect(self::catalogue($branch))->filter(fn ($i) => $i['price'] !== null && ! ($i['secret'] ?? false))->groupBy(fn ($i) => $i['type'] === 'panel' ? 'প্যানেল ও প্যাকেজ' : (\App\Support\Catalogue::DEPTS[$i['dept']] ?? $i['dept']))->map(fn ($g) => $g->map(fn ($i) => ['name' => $i['name'], 'price' => $i['price']])->values()->all())->all();
+    }
 }

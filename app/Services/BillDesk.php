@@ -75,6 +75,7 @@ final class BillDesk
                 }
             }
             $this->tubes($bill, $counter);
+            app(Queue::class)->forBill($bill);
             $practice || $this->book($bill, 1);
             Trail::note($bill, 'billed', $offline ? ['offline' => $at->toDateTimeString()] : null);
             foreach ($data['payments'] ?? [] as $payment) {
@@ -83,6 +84,14 @@ final class BillDesk
 
             return $bill->refresh();
         });
+    }
+
+    /** Another link and another code; whoever has the old ones sees nothing any more. */
+    public function newLink(Bill $bill): void
+    {
+        $token = rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '=');
+        $bill->update(['link_token' => $token, 'link_hash' => hash('sha256', $token), 'receipt_code' => str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT), 'link_failed' => 0, 'link_revoked_at' => null, 'link_until' => now()->addDays(config('clinic.link_days'))]);
+        Trail::note($bill, 'link_new');
     }
 
     /** @return array{list<array<string, mixed>>, array<int, Test>} */

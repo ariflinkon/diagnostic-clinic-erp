@@ -13,11 +13,11 @@ use App\Models\Patient;
 use App\Models\Referrer;
 use App\Models\Sample;
 use App\Models\Shift;
-use App\Models\Test;
 use App\Services\Access;
 use App\Services\BillDesk;
 use App\Services\PatientDesk;
 use App\Services\PriceList;
+use App\Services\Queue;
 use App\Services\ShiftDesk;
 use App\Support\Search;
 use App\Support\Tenant;
@@ -235,8 +235,27 @@ class ReceptionController extends Controller
         return response()->json(app(ShiftDesk::class)->close(Shift::findOrFail($id), $data['counted'], $data['reason'] ?? null));
     }
 
-    public function newTests(): JsonResponse
+    // ------------------------------------------------------------------ lines with numbers
+
+    private function place(Request $request): int
     {
-        return response()->json(Test::where('active', true)->count());
+        return Shell::counter($request)?->branch_id ?? Tenant::member()->branch_id ?? \App\Models\Branch::orderBy('id')->firstOrFail()->id;
+    }
+
+    public function queue(Request $request): JsonResponse
+    {
+        return response()->json(app(Queue::class)->board($this->place($request)));
+    }
+
+    public function token(Request $request, string $line): JsonResponse
+    {
+        return response()->json(['no' => app(Queue::class)->give($line, $this->place($request), min(2, max(0, $request->integer('priority'))))->no], 201);
+    }
+
+    public function nextToken(Request $request, string $line): JsonResponse
+    {
+        $token = app(Queue::class)->next($line, $this->place($request));
+
+        return response()->json(['no' => $token?->no, 'bill' => $token?->bill?->no]);
     }
 }

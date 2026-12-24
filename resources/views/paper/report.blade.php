@@ -31,6 +31,6 @@
 @if($r['outside'])<div style="font-size:8.5pt;margin-top:2mm">Examined at: {{ $r['outside'] }}</div>@endif
 @if(collect($r['rows'])->contains(fn ($x) => in_array($x['flag'], ['LL', 'HH'], true)))<div style="font-size:8.5pt;margin-top:2mm">LL / HH: critical value.</div>@endif
 @if($r['reason'] ?? null)<div style="font-size:8.5pt;margin-top:2mm">Corrected because: {{ $r['reason'] }}</div>@endif
-<table width="100%" style="page-break-inside:avoid;margin-top:14mm;font-size:9pt"><tr>
-@forelse($r['signers'] as $s)<td width="{{ intdiv(100, max(2, count($r['signers']))) }}%" style="vertical-align:top;padding-right:6mm"><div style="border-top:0.25mm solid #221A1D;padding-top:1mm"><b>{{ $s['name'] }}</b><br>{{ $s['degrees'] }}<br>{{ $s['title'] }}@if($s['bmdc'])<br>BMDC Reg. No. {{ $s['bmdc'] }}@endif</div></td>@if(count($r['signers']) === 1)<td></td>@endif
+<table width="100%" style="page-break-inside:avoid;margin-top:14mm;font-size:9pt;border-collapse:collapse"><tr>
+@forelse($r['signers'] as $s)<td width="{{ count($r['signers']) > 2 ? 28 : 40 }}%" style="vertical-align:top;border-top:0.25mm solid #221A1D;padding-top:1mm"><b>{{ $s['name'] }}</b><br>{{ $s['degrees'] }}<br>{{ $s['title'] }}@if($s['bmdc'])<br>BMDC Reg. No. {{ $s['bmdc'] }}@endif</td><td></td>
 @empty<td style="color:#666">সই অনুমোদনের পরে বসবে</td>@endforelse</tr></table>
