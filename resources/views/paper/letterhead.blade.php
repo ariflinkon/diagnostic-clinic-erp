@@ -1,0 +1,3 @@
+<table width="100%" style="border-bottom:0.5mm solid #221A1D"><tr>@if($logo)<td width="24mm" style="vertical-align:middle"><img src="{{ $logo }}" style="max-height:18mm;max-width:22mm"></td>@endif
+<td style="vertical-align:middle;padding-bottom:1.5mm"><b style="font-size:16pt">{{ $org['name'] }}</b>@if($org['name_en'])<br><span style="font-size:9.5pt">{{ $org['name_en'] }}</span>@endif<br><span style="font-size:8.5pt;color:#444">{{ $org['address'] }}{{ $org['phone'] ? '  ·  '.$org['phone'] : '' }}</span></td>
+@if($demo)<td align="right" style="font-size:8pt;vertical-align:top">নমুনা,<br>রোগীর কাজে নয়</td>@endif</tr></table>

@@ -1,0 +1,33 @@
+<?php
+
+namespace App\Support;
+
+use App\Models\Member;
+use App\Models\Org;
+
+/** The desks somebody sees. Only what exists for this kind of organisation and this role. */
+final class Desks
+{
+    /** key => [name, name in English, any of these rights, needs: lab, clinic or null] */
+    private const ALL = [
+        'reception' => ['রিসেপশন', 'Reception', ['bill.create'], null],
+        'samples' => ['নমুনা', 'Samples', ['sample.take', 'sample.receive'], 'lab'],
+        'lab' => ['ল্যাব', 'Laboratory', ['result.write'], 'lab'],
+        'sign' => ['যাচাই ও সই', 'Verify & sign', ['report.approve'], 'lab'],
+        'delivery' => ['ডেলিভারি', 'Delivery', ['deliver'], 'lab'],
+        'owner' => ['মালিক', 'Owner', ['settings', 'audit'], null],
+    ];
+
+    /** @return list<array{key: string, name: string, name_en: string}> */
+    public static function of(Member $member, Org $org): array
+    {
+        $desks = [];
+        foreach (self::ALL as $key => [$name, $en, $rights, $needs]) {
+            if (($needs !== 'lab' || $org->hasLab()) && ($needs !== 'clinic' || $org->hasClinic()) && array_filter($rights, fn ($r) => $member->may($r))) {
+                $desks[] = ['key' => $key, 'name' => $name, 'name_en' => $en];
+            }
+        }
+
+        return $desks;
+    }
+}

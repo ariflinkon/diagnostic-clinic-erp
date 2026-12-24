@@ -54,4 +54,9 @@ class Bill extends TenantModel
     {
         return max(0, $this->net - $this->paid);
     }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(Branch::class);
+    }
 }
