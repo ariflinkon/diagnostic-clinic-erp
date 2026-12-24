@@ -11,6 +11,7 @@ expect /up 200
 expect /desk/reception '302|401'
 expect /sw.js 200 javascript
 expect /manifest.json 200 json
+expect /fonts/anek-bangla.woff2 200
 expect /connector/version.json 200 json
 expect /no-such-page 404
 expect /api/patients '302|401'

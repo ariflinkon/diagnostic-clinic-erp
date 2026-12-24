@@ -1,0 +1,67 @@
+name: tests
+
+on:
+  push:
+    branches: [main, 'geckox/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: 'PHP 8.3', php: '8.3', parts: 'style audit pages build php connector' }
+          - { name: 'PHP 8.4', php: '8.4', parts: 'php' }
+          - { name: 'Browser', php: '8.4', parts: 'browser' }
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: root
+          MARIADB_DATABASE: dx_test
+          MARIADB_USER: dx
+          MARIADB_PASSWORD: dx
+        ports: ['3306:3306']
+        options: --health-cmd="healthcheck.sh --connect --innodb_initialized" --health-interval=5s --health-timeout=5s --health-retries=20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: gd, mbstring, pdo_mysql, zip, curl, dom
+          ini-values: memory_limit=1G
+          tools: composer:v2
+          coverage: none
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+      - run: composer install --no-interaction --prefer-dist --no-progress
+      - run: npm ci --no-audit --no-fund
+      # Reads the printed papers back.
+      - run: sudo apt-get update -q && sudo apt-get install -yq poppler-utils
+      - name: The demonstration, for the browser
+        if: matrix.parts == 'browser'
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+          CLINIC_DB=dx_test CLINIC_DB_USER=dx CLINIC_DB_PASS=dx php deploy/configure.php http://127.0.0.1:8090
+          sed -i 's/^APP_ENV=.*/APP_ENV=local/; s/^CLINIC_DEMO_LOGIN=.*/CLINIC_DEMO_LOGIN=true/' .env
+          php artisan migrate --force
+          DEMO_DAYS=15 php artisan db:seed --class=DemoSeeder --force
+          PHP_CLI_SERVER_WORKERS=6 php artisan serve --port=8090 --no-reload > /tmp/serve.log 2>&1 &
+          sleep 3
+      - run: sh tools/verify.sh ${{ matrix.parts }}

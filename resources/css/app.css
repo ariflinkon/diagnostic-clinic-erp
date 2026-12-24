@@ -1,7 +1,6 @@
 @import 'tailwindcss';
 @source '../js';
 
-@font-face { font-family: Anek; src: url('/fonts/anek-bangla.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
 
 /* The slide of a pathologist: eosin, from pink to deep wine. Red is only for danger. */
 :root {
