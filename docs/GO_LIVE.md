@@ -4,9 +4,9 @@
 
 ## আগে যা ঠিক থাকতে হবে
 
-- [ ] License Panel-এর PR 20 আর GeckoX-Business-Hub-এর PR 50 পড়ে merge করা হয়েছে।
+- [x] License Panel-এর PR 20 আর GeckoX-Business-Hub-এর PR 50 merge করা হয়েছে (২৪ ডিসেম্বর ২০২৬)। ধাপ ১ থেকে ৫ ওই দিনই করা; ৬-এর ১ থেকে ৩ আর ৭ বাকি।
 - [ ] [OPEN-ITEMS](OPEN-ITEMS.md)-এর "বিক্রির আগে" অংশ দেখা হয়েছে। সবচেয়ে বড়টি: **রোগীর তথ্য বিদেশের সার্ভারে রাখা যাবে কি না, আইনজীবীর লিখিত মত।** মত না এলে দেশের ভেতরের সার্ভার নিন, কোড বদলাতে হবে না।
-- [ ] প্যাকেজের দাম ঠিক হয়েছে।
+- [x] প্যাকেজের দাম ঠিক হয়েছে।
 - [ ] সার্ভারে PHP 8.3 বা নতুন (extension: curl, dom, fileinfo, gd, mbstring, openssl, pdo_mysql, zip) আর MariaDB 10.6 বা নতুন।
 
 ## ১. License Panel
