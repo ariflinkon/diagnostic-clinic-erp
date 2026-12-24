@@ -115,12 +115,12 @@ class AdminController extends Controller
             'states' => $orgs->countBy(fn (Org $o) => $this->state($o)),
             'facts' => [
                 ['Centres', number_format($orgs->count()), null, null],
-                ['Not used for 7 days', number_format($quiet->count()), $quiet->take(5)->pluck('name')->implode(', ') ?: null, $quiet->isEmpty() ? null : 'warn'],
+                ['Not used for 7 days', number_format($quiet->count()), $quiet->take(5)->pluck('name')->implode(', ') ?: null, $quiet->isEmpty() ? null : 'warning'],
                 ['Trials that became customers', $tried->isEmpty() ? '-' : round($tried->whereNotNull('paid_at')->count() * 100 / $tried->count()).'%', $tried->whereNotNull('paid_at')->count().' of '.$tried->count().' trials older than 14 days', null],
                 ['Bills this month', number_format(Bill::withoutGlobalScope('org')->whereIn('org_id', $orgs->modelKeys())->where('practice', false)->where('day', '>=', now()->startOfMonth()->format('Y-m-d'))->count()), null, null],
                 ['Database', number_format($size / 1048576).' MB', null, null],
-                ['Last backup', $copy === null ? 'Never' : $copy['at'], $copy === null ? 'Set BACKUP_KEY' : number_format($copy['bytes'] / 1024).' KB, second place: '.($copy['second'] ?? 'not set'), $copy === null || $copy['old'] ? 'bad' : null],
-                ['Task of every minute', $minute === null ? 'Never ran' : $minute, null, $minute === null || now()->diffInMinutes($minute, true) > 10 ? 'bad' : null],
+                ['Last backup', $copy === null ? 'Never' : $copy['at'], $copy === null ? 'Set BACKUP_KEY' : number_format($copy['bytes'] / 1024).' KB, second place: '.($copy['second'] ?? 'not set'), $copy === null || $copy['old'] ? 'danger' : null],
+                ['Task of every minute', $minute === null ? 'Never ran' : $minute, null, $minute === null || now()->diffInMinutes($minute, true) > 10 ? 'danger' : null],
             ],
             'daily' => ['columns' => ['Centres at work', 'Bills'], 'rows' => $days->map(fn ($d) => [(string) Carbon::parse($d->day)->format('Y-m-d'), (int) $d->orgs, (int) $d->bills])],
             'missing' => array_values(array_filter([Schema::hasTable('platform_files') ? null : 'Run the migrations', filled(config('clinic.backup.key')) ? null : 'BACKUP_KEY', filled(config('clinic.copy.disk')) ? null : 'CLINIC_COPY_DISK (a second place for backups)', Carrier::ready('sms') ? null : 'Account of an SMS company', Carrier::ready('whatsapp') ? null : 'WhatsApp Business account', (Platform::get('settings')['support_phone'] ?? null) === null ? 'Phone number of the support' : null])),
@@ -196,13 +196,13 @@ class AdminController extends Controller
             'settings.tests.*.fields' => 'required|array|min:1|max:60', 'settings.tests.*.fields.*.code' => ['required', 'regex:/^[A-Za-z0-9_-]{1,20}$/'], 'settings.tests.*.fields.*.name' => 'required|string|max:120', 'settings.tests.*.fields.*.unit' => 'nullable|string|max:30', 'settings.tests.*.fields.*.kind' => 'required|in:number,text,choice', 'settings.tests.*.fields.*.decimals' => 'nullable|integer|min:0|max:4', 'settings.tests.*.fields.*.choices' => 'nullable|array|max:30', 'settings.tests.*.fields.*.choices.*' => 'string|max:60',
             'settings.machines' => 'sometimes|array|max:200', 'settings.machines.*.name' => 'required|string|max:120', 'settings.machines.*.source' => 'required|string|max:300', 'settings.machines.*.map' => 'required|array|min:1|max:100', 'settings.machines.*.map.*' => ['string', 'regex:/^[A-Za-z0-9_-]{1,20}$/'],
         ])['settings'];
+        $clash = array_intersect(array_column($s['tests'] ?? [], 'code'), array_map('strval', array_keys(Catalogue::built())));
+        $clash === [] || throw new Refused('This code is in the built-in list already: '.implode(', ', $clash), 'CODE');
         if ($rule = $s['rule'] ?? null) {
             Rule::create(['key' => $rule['key'], 'value' => $this->ruleValue($rule['key'], $rule['value']), 'starts_on' => $rule['starts_on'], 'source' => $rule['source'], 'note' => $rule['note'], 'set_by' => $request->input('admin')]);
         }
         $old = Platform::get('settings') ?? [];
-        Platform::put('settings', ['support_phone' => $s['support_phone'] ?? null, 'formulas' => isset($s['formulas']) ? collect($s['formulas'])->mapWithKeys(fn ($f) => [$f['key'] => collect($f)->only(['source', 'approved_by', 'approved_on'])->all()])->all() : $old['formulas'] ?? []]);
-        $clash = array_intersect(array_column($s['tests'] ?? [], 'code'), array_map('strval', array_keys(Catalogue::built())));
-        $clash === [] || throw new Refused('This code is in the built-in list already: '.implode(', ', $clash), 'CODE');
+        Platform::put('settings', ['support_phone' => array_key_exists('support_phone', $s) ? $s['support_phone'] : $old['support_phone'] ?? null, 'formulas' => isset($s['formulas']) ? collect($s['formulas'])->mapWithKeys(fn ($f) => [$f['key'] => collect($f)->only(['source', 'approved_by', 'approved_on'])->all()])->all() : $old['formulas'] ?? []]);
         $library = Platform::get('library') ?? [];
         Platform::put('library', ['tests' => $s['tests'] ?? $library['tests'] ?? [], 'machines' => array_map(fn ($m) => $m + ['key' => Str::slug($m['name'])], $s['machines'] ?? $library['machines'] ?? [])]);
 

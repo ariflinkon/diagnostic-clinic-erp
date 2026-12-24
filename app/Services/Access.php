@@ -42,12 +42,31 @@ final class Access
     public static function has(Org $org, string $part): bool
     {
         $allowed = $org->access['entitlements'] ?? null;
+        if ($org->is_demo) {
+            return true;
+        }
+        if (is_array($allowed)) {
+            return (bool) ($allowed[$part] ?? false);
+        }
+        $plan = (string) ($org->access['plan'] ?? '');
 
-        return $org->is_demo || (is_array($allowed) && (bool) ($allowed[$part] ?? false)) || ($allowed === null && in_array($part, match (true) {
-            str_starts_with((string) ($org->access['plan'] ?? ''), 'chamber') => ['chamber'],
-            str_starts_with((string) ($org->access['plan'] ?? ''), 'both') => ['chamber', 'lab', 'clinic'],
-            default => ['chamber', 'lab'],
-        }, true));
+        return in_array($part, match (true) {
+            str_starts_with($plan, 'chamber') => ['chamber'], str_starts_with($plan, 'both') => ['chamber', 'lab', 'clinic'], default => ['chamber', 'lab'],
+        }, true);
+    }
+
+    /** Refuses to begin something the package does not have. What has begun, and what exists, is never held back by this. */
+    public static function needs(Org $org, string $part, string $words): void
+    {
+        self::has($org, $part) || throw new Refused("$words আপনার প্যাকেজে নেই।", 'PACKAGE', ['part' => $part, 'plans' => Hub::url('tools/'.config('clinic.code').'/plans')], 402);
+    }
+
+    /** How many branches may be open. Without a number from the licence it is one. */
+    public static function branches(Org $org): ?int
+    {
+        $most = $org->access['entitlements']['max_branches'] ?? 1;
+
+        return $org->is_demo || $most === true || (int) $most <= 0 ? null : (int) $most;
     }
 
     /** Bills this month and the size that was bought. Passing it never stops the counter; the owner is told, and renews a bigger one. */

@@ -24,6 +24,7 @@ use App\Models\Result;
 use App\Models\Rule;
 use App\Models\Test;
 use App\Models\TestField;
+use App\Services\Access;
 use App\Services\Channels;
 use App\Services\Importer;
 use App\Services\OrgSetup;
@@ -309,6 +310,7 @@ class SettingsController extends Controller
     /** A code for the small Windows connector, good once and for ten minutes. */
     public function pairMachine(int $id): JsonResponse
     {
+        Access::needs(Tenant::org(), 'machines', 'যন্ত্র সরাসরি যুক্ত করা');
         $code = strtoupper(substr(str_replace(['+', '/', '=', '0', 'O', 'I', '1'], '', base64_encode(random_bytes(30))), 0, 10));
         Machine::findOrFail($id)->update(['pairing_hash' => hash('sha256', $code), 'pairing_until' => now()->addMinutes(10)]);
 

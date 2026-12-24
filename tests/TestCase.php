@@ -47,12 +47,15 @@ abstract class TestCase extends BaseTestCase
         }
     }
 
+    /** What the licence of the largest package says. */
+    protected const ALL_ON = ['chamber' => true, 'lab' => true, 'clinic' => true, 'bills_month' => 20000, 'max_branches' => 5, 'machines' => true, 'auto_messages' => true, 'reading_ai' => false];
+
     /** An organisation with the prices of section 14, and its owner at work. */
     protected function org(string $kind = 'both', string $name = 'নমুনা ডায়াগনস্টিক'): Org
     {
         $user = User::create(['hub_id' => ++self::$hub + 1000, 'name' => 'Owner '.self::$hub, 'email' => 'owner'.self::$hub.'@example.com']);
         $org = app(OrgSetup::class)->create($user, $name, $kind);
-        $org->update(['access' => ['status' => 'active', 'active' => true, 'plan' => 'both', 'ends_at' => now()->addYear()->timestamp], 'access_at' => now(), 'setup_done_at' => now()]);
+        $org->update(['access' => ['status' => 'active', 'active' => true, 'plan' => 'both-l', 'ends_at' => now()->addYear()->timestamp, 'entitlements' => self::ALL_ON], 'access_at' => now(), 'setup_done_at' => now()]);
         Tenant::enter($org);
         Tenant::enter($org, Member::firstOrFail());
         Catalogue::install();

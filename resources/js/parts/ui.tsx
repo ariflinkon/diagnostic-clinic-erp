@@ -15,11 +15,11 @@ export function State({ of, empty, first, icon = 'rack' }: { of: Pick<Loaded<any
 
 export function Dialog({ title, close, children, wide = false }: { title: string; close?: () => void; children: ReactNode; wide?: boolean }) {
     const ref = useRef<HTMLDialogElement>(null);
-    useEffect(() => { const d = ref.current; if (d && !d.open) d.showModal(); return () => d?.close(); }, []);
+    useEffect(() => { const d = ref.current; if (d && !d.open) { d.showModal(); /* the first field, not the cross */ d.querySelector<HTMLElement>('[data-body] :is(input:not([type=file]), select, textarea, .do):not(:disabled)')?.focus(); } return () => d?.close(); }, []);
     return (
         <dialog ref={ref} onCancel={(e) => { e.preventDefault(); close?.(); }} aria-label={title} className={`m-auto max-h-[92vh] w-[calc(100vw-24px)] overflow-auto border-t-4 border-wine bg-sheet p-0 text-ink backdrop:bg-black/50 ${wide ? 'max-w-4xl' : 'max-w-lg'}`} style={{ '--tw-backdrop': 1 } as any}>
             <div className="sticky top-0 z-10 flex items-center justify-between bg-sheet px-5 pt-4 pb-2"><h2>{title}</h2>{close && <button type="button" className="quiet" onClick={close} aria-label={t('বন্ধ করুন', 'Close')}><Icon name="x" plain /></button>}</div>
-            <div className="px-5 pb-5">{children}</div>
+            <div data-body className="px-5 pb-5">{children}</div>
         </dialog>
     );
 }

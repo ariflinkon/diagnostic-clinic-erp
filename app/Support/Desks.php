@@ -2,8 +2,11 @@
 
 namespace App\Support;
 
+use App\Models\Admission;
 use App\Models\Member;
+use App\Models\Order;
 use App\Models\Org;
+use App\Services\Access;
 
 /** The desks somebody sees. Only what exists for this kind of organisation and this role. */
 final class Desks
@@ -28,11 +31,19 @@ final class Desks
     {
         $desks = [];
         foreach (self::ALL as $key => [$name, $en, $rights, $needs]) {
-            if (($needs !== 'lab' || $org->hasLab()) && ($needs !== 'clinic' || $org->hasClinic()) && array_filter($rights, fn ($r) => $member->may($r))) {
+            if (($needs === null || self::has($org, $needs)) && array_filter($rights, fn ($r) => $member->may($r))) {
                 $desks[] = ['key' => $key, 'name' => $name, 'name_en' => $en];
             }
         }
 
         return $desks;
+    }
+
+    /** A desk is there when the organisation is of that kind and its package has it, or when work was already done at it: reports and patients do not vanish with a smaller package. */
+    private static function has(Org $org, string $needs): bool
+    {
+        $kind = $needs === 'lab' ? $org->hasLab() : $org->hasClinic();
+
+        return $kind && (Access::has($org, $needs) || ($needs === 'lab' ? Order::exists() : Admission::exists()));
     }
 }

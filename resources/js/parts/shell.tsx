@@ -137,6 +137,7 @@ export function Shell({ desk, children, title, right }: { desk?: string; childre
             </header>
             {work.org.demo && <p className="bg-ink px-3 py-0.5 text-center text-s text-sheet">{t('ডেমো প্রতিষ্ঠান। সব তথ্য বানানো, মাত্রাগুলো নমুনা, রোগীর কাজে নয়।', 'Demo. All data is invented; ranges are samples, not for patients.')}</p>}
             {(ended || work.access.state === 'grace') && <p className="border-b border-field bg-sheet px-3 py-2"><strong>{ended ? t('প্যাকেজের মেয়াদ শেষ।', 'The package has ended.') : t('প্যাকেজের মেয়াদ শেষ হয়েছে, আর কয়েক দিন চলবে।', 'The package has ended and runs a few more days.')}</strong> {t('নতুন বিল বন্ধ থাকলেও আগের রিপোর্ট, ডেলিভারি ও তথ্য নামানো চলবে।', 'Reports, delivery and export go on.')}</p>}
+            {work.access.over && <p className="border-b border-field bg-sheet px-3 py-2">{t(`এই মাসে ${digits(work.access.over.used)}টি বিল হয়েছে, প্যাকেজে ছিল ${digits(work.access.over.limit)}টি। কাউন্টার থামবে না। পরের নবায়নে বড় আকার নিন।`, `${work.access.over.used} bills this month, the package has ${work.access.over.limit}. The counter does not stop. Take a bigger size at the next renewal.`)}</p>}
             <main className="min-h-0 flex-1 overflow-auto">{children}</main>
             {open === 'find' && <Find close={() => set(null)} />}{open === 'help' && <Help close={() => set(null)} />}{open === 'waiting' && <Waiting close={() => set(null)} />}{open === 'pin' && <SetPin close={() => set(null)} />}
             {open === 'me' && (

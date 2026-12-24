@@ -148,6 +148,7 @@ final class BillDesk
 
                 continue;
             }
+            ($data['practice'] ?? false) || Access::needs(Tenant::org(), 'lab', 'টেস্টের বিল');
             $panel = $item['type'] === 'panel';
             $row = $panel ? Panel::where('active', true)->findOrFail($item['id']) : Test::where('active', true)->findOrFail($item['id']);
             $own = $panel ? $row->test_ids : [$row->id];

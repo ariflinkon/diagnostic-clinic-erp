@@ -59,7 +59,8 @@ final class Channels
     {
         $one = self::now()[$channel] ?? null;
 
-        return $one !== null && $one['mode'] !== 'off' && ! ($org->is_demo && $channel !== self::SHARE) && $one['plans'][self::plan($org)]['on'];
+        return $one !== null && $one['mode'] !== 'off' && ! ($org->is_demo && $channel !== self::SHARE) && $one['plans'][self::plan($org)]['on']
+            && ($channel === self::SHARE || ! isset($org->access['entitlements']) || Access::has($org, 'auto_messages'));
     }
 
     public static function testing(string $channel): bool

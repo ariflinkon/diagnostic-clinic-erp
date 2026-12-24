@@ -6,7 +6,7 @@ export type Work = {
     org: { id: number; name: string; kind: string; demo: boolean; share: boolean; lock_minutes: number; home: boolean; referral: boolean; steps: number; setup_done: boolean };
     counter: { id: number; letter: string; name: string; next_bill: number; branch_id: number } | null;
     desks: Desk[];
-    access: { state: 'active' | 'grace' | 'ended' | 'none'; ends_at: number | null; trial: boolean; plan: string | null };
+    access: { state: 'active' | 'grace' | 'ended' | 'none'; ends_at: number | null; trial: boolean; plan: string | null; over: { used: number; limit: number } | null };
 };
 export type Words = { depts: Record<string, string>; tubes: Record<string, { name: string; colour: string }>; specimens: Record<string, string>; reasons: Record<string, string> };
 export type Shared = { brand: { name: string; name_en: string; font: string; pictures: Record<string, string | null> }; base: string; locale: 'bn' | 'en'; locked: boolean; work: Work; words: Words };

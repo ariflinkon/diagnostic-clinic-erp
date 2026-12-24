@@ -145,7 +145,7 @@ class ReceptionController extends Controller
         $states = Order::whereIn('bill_id', $bills->pluck('id'))->get(['bill_id', 'state'])->groupBy('bill_id');
 
         return response()->json(['at' => now()->subSeconds(2)->toDateTimeString(), 'bills' => $bills->map(fn (Bill $b) => ['id' => $b->id, 'no' => $b->no, 'patient' => $b->patient->name, 'net' => $b->net, 'due' => $b->due(), 'state' => $b->state, 'urgent' => $b->urgent,
-            'promised_at' => $b->promised_at?->toIso8601String(), 'ready' => ($states[$b->id] ?? collect())->whereIn('state', ['approved', 'delivered'])->count(), 'tests' => ($states[$b->id] ?? collect())->where('state', '!=', 'cancelled')->count(), 'at' => $b->created_at->toIso8601String()])]);
+            'promised_at' => $b->promised_at?->toIso8601String(), 'ready' => ($states[$b->id] ?? collect())->whereIn('state', ['approved', 'delivered'])->count(), 'tests' => ($states[$b->id] ?? collect())->where('state', '!=', 'cancelled')->count(), 'fee' => ! $states->has($b->id) && $b->net > 0, 'at' => $b->created_at->toIso8601String()])]);
     }
 
     public function get(int $id): JsonResponse

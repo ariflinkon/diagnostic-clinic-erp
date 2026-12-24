@@ -8,6 +8,7 @@ use App\Domain\Number;
 use App\Domain\Phone;
 use App\Exceptions\Refused;
 use App\Models;
+use App\Services\Access;
 use App\Support\Search;
 use App\Support\Tenant;
 use App\Support\Things;
@@ -113,6 +114,12 @@ class ThingsController extends Controller
         }
         if ($name === 'tests' && ($data['active'] ?? $row->active)) {
             self::licensed($data['licence_category'] ?? $row->licence_category);
+        }
+        // A place that only collects samples is not counted as a branch.
+        $whole = fn ($from, $or) => ($from['active'] ?? $or['active'] ?? true) && ! ($from['is_collection'] ?? $or['is_collection'] ?? false);
+        if ($name === 'branches' && $whole($data, $row->getAttributes()) && ! ($row->exists && $whole($row->getAttributes(), [])) && ($most = Access::branches(Tenant::org())) !== null
+            && Models\Branch::where('active', true)->where('is_collection', false)->count() >= $most) {
+            throw new Refused('আপনার প্যাকেজে শাখা '.Digits::bn((string) $most).'টি। আরও শাখা চালু করতে প্যাকেজ বাড়ান।', 'PACKAGE', ['part' => 'branches'], 402);
         }
         if ($name === 'members') {
             // Nobody gives themselves or others the right to approve without a qualification, and the last owner stays.

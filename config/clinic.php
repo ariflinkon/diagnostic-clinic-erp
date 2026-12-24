@@ -2,7 +2,8 @@
 
 /** Everything about the place this runs in. Another server, also one inside the country, needs a new .env and no change of code. */
 return [
-    'code' => 'geckox-diagnostic',
+    // The licence panel takes at most 16 letters, so not geckox-diagnostic. See docs/DECISIONS.md.
+    'code' => env('CLINIC_CODE', 'geckox-diag'),
     // Names, phones, NID, results and files are encrypted with this key. It is never in the database, and a backup without it is unreadable.
     'patient_key' => env('PATIENT_KEY'),
     // Keys used before, separated by commas. They only read.
