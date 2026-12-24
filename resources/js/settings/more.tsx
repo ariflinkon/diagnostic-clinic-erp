@@ -5,13 +5,18 @@ import { Companies } from '../parts/special';
 import { Things } from '../parts/things';
 import { Field, Form, State, tell, useBusy } from '../parts/ui';
 import type { Part } from '../Pages/Settings';
-import { useAll } from './centre';
+import { Consents, useAll } from './centre';
 
 export const MORE = (): [string, Part[]][] => [
     [t('ডাক্তার ও ইমেজিং', 'Doctors and imaging'), [
         ['doctors', t('ডাক্তারের সময় ও ফি', 'Doctors, hours and fees'), 'stethoscope', ['staff', 'settings'], () => <><Things name="doctors" show={['member_id', 'speciality', 'fee_new', 'fee_old', 'centre_percent', 'online', 'active']} hint={t('আগে কর্মী তালিকায় ডাক্তারকে যোগ করুন। কেন্দ্রের ভাগ বাদ দিয়ে বাকিটা ডাক্তারের পাওনা হয়।', 'Add the doctor under Staff first. What the centre does not keep is owed to the doctor.')} /><SerialPage /></>],
         ['templates', t('রিপোর্টের template', 'Report templates'), 'note-pencil', ['imaging.write', 'settings'], () => <Things name="report_templates" hint={t('লেখা আপনার রেডিওলজিস্টের। মাপের জায়গায় {CBD} এর মতো নাম দিলে মাপ না বসা পর্যন্ত সই হবে না।', 'The words are those of your radiologist. A name such as {CBD} marks a measurement, and nothing is signed until it is filled.')} />, 'lab'],
         ['pacs', 'PACS', 'monitor', ['settings'], () => <Pacs />, 'lab'],
+    ]],
+    [t('ক্লিনিক', 'Clinic'), [
+        ['beds', t('বেড ও কেবিন', 'Beds and cabins'), 'bed', ['settings'], () => <Things name="beds" show={['ward', 'label', 'kind', 'rate', 'active']} blank={{ kind: 'bed', col: 1, row: 1 }} hint={t('সারি ও কলামে ওয়ার্ডের আসল বিন্যাস বসান, ওয়ার্ডের পাতায় ঠিক সেভাবেই আঁকা হবে।', 'Row and column place the bed as it stands in the ward; the page draws it so.')} />, 'clinic'],
+        ['packages', t('অপারেশনের প্যাকেজ', 'Packages'), 'package', ['settings'], () => <Things name="packages" show={['name', 'price', 'bed_days', 'active']} hint={t('কী নেই তা স্পষ্ট লিখুন। ভর্তির সময় স্বজনকে এই কাগজ ছেপে দেওয়া যায়।', 'Say clearly what is not included. It is printed for the relatives at admission.')} />, 'clinic'],
+        ['consents', t('সম্মতিপত্রের লেখা', 'Words of the consents'), 'signature', ['settings'], () => <Consents />, 'clinic'],
     ]],
     [t('টাকা', 'Money'), [['company-bills', t('কোম্পানির মাসিক বিল', 'Bills of companies'), 'receipt', ['settings', 'pay'], () => <Companies />]]],
     [t('সাহায্য', 'Help'), [['support', t('সাপোর্টের অনুমতি', 'Support access'), 'lifebuoy', ['settings'], () => <Support />]]],

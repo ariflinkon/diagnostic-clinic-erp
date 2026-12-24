@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\Refused;
+use App\Models\Admission;
 use App\Models\Bill;
 use App\Models\Corporate;
 use App\Models\Culture;
@@ -107,7 +108,8 @@ class SpecialController extends Controller
     {
         $row = PaperFile::findOrFail($id);
         $may = ['orders' => ['result.view', 'report.approve'], 'admissions' => ['ward.view'], 'licences' => ['licence'], 'incidents' => ['licence', 'audit']][$row->subject_type] ?? ['settings'];
-        array_filter($may, fn ($a) => Tenant::member()->may($a)) !== [] || abort(403);
+        $mine = $row->subject_type === 'admissions' && Admission::whereKey($row->subject_id)->where('doctor_id', Tenant::member()->id)->exists();
+        $mine || array_filter($may, fn ($a) => Tenant::member()->may($a)) !== [] || abort(403);
         if ($row->subject_type === 'orders') {
             Trail::seen($order = Order::findOrFail($row->subject_id), $order->patient_id, 'screen');
         }

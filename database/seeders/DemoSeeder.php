@@ -3,7 +3,9 @@
 namespace Database\Seeders;
 
 use App\Domain\Digits;
+use App\Models\Admission;
 use App\Models\Attendance;
+use App\Models\Bed;
 use App\Models\Bill;
 use App\Models\Branch;
 use App\Models\Contract;
@@ -15,8 +17,10 @@ use App\Models\Item;
 use App\Models\Licence;
 use App\Models\Machine;
 use App\Models\Member;
+use App\Models\Operation;
 use App\Models\Order;
 use App\Models\Org;
+use App\Models\Package;
 use App\Models\Panel;
 use App\Models\Partner;
 use App\Models\Patient;
@@ -33,6 +37,7 @@ use App\Models\Test;
 use App\Models\TestField;
 use App\Models\TestItem;
 use App\Models\User;
+use App\Models\WardOrder;
 use App\Models\Waste;
 use App\Services\BillDesk;
 use App\Services\Books;
@@ -49,6 +54,8 @@ use App\Services\ReportDesk;
 use App\Services\SampleDesk;
 use App\Services\ShiftDesk;
 use App\Services\StockDesk;
+use App\Services\TheatreDesk;
+use App\Services\WardDesk;
 use App\Support\Catalogue;
 use App\Support\Tenant;
 use Carbon\Carbon;
@@ -141,7 +148,7 @@ class DemoSeeder extends Seeder
         $lab = [['technologist', 'ডেমো টেকনোলজিস্ট', ['title' => 'Medical Technologist (demo)']], ['signer', 'ডেমো প্যাথলজিস্ট', ['qualified' => true, 'bmdc_no' => 'DEMO-0001', 'bmdc_until' => now()->addYears(3)->format('Y-m-d'), 'title' => 'Consultant Pathologist (demo)', 'degrees' => 'MBBS, demo only', 'sees_secret' => true, 'on_licence' => true]],
             ['radiographer', 'ডেমো রেডিওগ্রাফার', []], ['radiologist', 'ডেমো রেডিওলজিস্ট', ['qualified' => true, 'bmdc_no' => 'DEMO-0002', 'bmdc_until' => now()->addYears(3)->format('Y-m-d'), 'title' => 'Consultant Radiologist (demo)', 'degrees' => 'MBBS, demo only', 'on_licence' => true]]];
         $doctors = [['doctor', 'ডা. নমুনা এক (ডেমো)', ['qualified' => true, 'bmdc_no' => 'DEMO-0003', 'bmdc_until' => now()->addYears(3)->format('Y-m-d'), 'title' => 'Medicine (demo)', 'degrees' => 'MBBS, demo only']], ['doctor', 'ডা. নমুনা দুই (ডেমো)', ['qualified' => true, 'bmdc_no' => 'DEMO-0004', 'bmdc_until' => now()->addYears(3)->format('Y-m-d'), 'title' => 'Gynaecology (demo)', 'degrees' => 'MBBS, demo only']]];
-        foreach ([...$roles, ...($org->hasLab() ? $lab : []), ...$doctors, ...($org->hasClinic() ? [['nurse', 'ডেমো নার্স', []]] : [])] as $i => [$role, $person, $more]) {
+        foreach ([...$roles, ...($org->hasLab() ? $lab : []), ...$doctors, ...($org->hasClinic() ? [['nurse', 'ডেমো নার্স', []], ['nurse', 'ডেমো নার্স দুই', []], ['doctor', 'ডা. নমুনা তিন (ডেমো)', ['qualified' => true, 'bmdc_no' => 'DEMO-0005', 'bmdc_until' => now()->addYears(3)->format('Y-m-d'), 'title' => 'Anaesthesiology (demo)', 'degrees' => 'MBBS, demo only']]] : [])] as $i => [$role, $person, $more]) {
             $user = User::updateOrCreate(['hub_id' => 900000 + $n * 100 + $i + 1], ['name' => $person, 'locale' => 'bn']);
             $m = Member::create($more + ['user_id' => $user->id, 'name' => $person, 'roles' => [$role], 'discount_limit' => '10']);
             Pins::set($m, self::PIN);
@@ -185,7 +192,7 @@ class DemoSeeder extends Seeder
     protected function more(Org $org): void
     {
         $hours = array_fill_keys([1, 2, 3, 4, 5, 6, 7], ['09:00', '21:30']);
-        foreach (array_filter($this->people, fn ($m, $k) => preg_match('/^doctor\d+$/', (string) $k), ARRAY_FILTER_USE_BOTH) as $i => $m) {
+        foreach (array_slice($this->doctors(), 0, 2) as $m) {
             Doctor::create(['member_id' => $m->id, 'speciality' => $m->title, 'fee_new' => 80000, 'fee_old' => 50000, 'fee_report' => 20000, 'old_days' => 30, 'centre_percent' => '20', 'tax_percent' => '10', 'minutes' => 10, 'daily_limit' => 60, 'hours' => $hours, 'away' => [], 'online' => true, 'active' => true,
                 'own' => ['pad' => ['mode' => 'plain', 'size' => 'A4', 'top' => 45, 'bottom' => 20, 'left' => 12, 'right' => 12, 'head' => 'MBBS (demo)', 'chamber' => 'বানানো সড়ক, নমুনা শহর'],
                     'medicines' => [['name' => 'Tab. Demo-A', 'dose' => '1+0+1', 'when' => 'খাওয়ার পরে', 'days' => '৭ দিন'], ['name' => 'Cap. Demo-B', 'dose' => '0+0+1', 'when' => 'খাওয়ার আগে', 'days' => '১৪ দিন'], ['name' => 'Syp. Demo-C', 'dose' => '1+1+1', 'when' => 'খাওয়ার পরে', 'days' => '৫ দিন']]]]);
@@ -196,7 +203,107 @@ class DemoSeeder extends Seeder
             isset($this->people[$role]) && StaffJob::create(['member_id' => $this->people[$role]->id, 'salary' => $salary, 'shift_from' => '08:00', 'shift_to' => '17:00']);
         }
         $org->hasLab() && $this->shelf($org);
+        $org->hasClinic() && $this->building($org);
         $org->hasLab() && ReportTemplate::create(['dept' => 'usg', 'name' => 'USG, demo only', 'is_normal' => false, 'active' => true, 'sections' => [['title' => 'Findings', 'text' => 'SAMPLE TEXT, NOT FOR PATIENTS. CBD measures {CBD} mm.'], ['title' => 'Impression', 'text' => 'Sample impression, demo only.']]]);
+    }
+
+    /** @return list<Member> */
+    private function doctors(): array
+    {
+        return array_values(array_filter($this->people, fn ($m, $k) => preg_match('/^doctor\d+$/', (string) $k) === 1, ARRAY_FILTER_USE_BOTH));
+    }
+
+    /** Twelve beds as they stand, a package, and medicines that do not exist. */
+    private function building(Org $org): void
+    {
+        $branch = Branch::firstOrFail()->id;
+        foreach ([['মহিলা ওয়ার্ড', 'F', 'bed', 120000, 6], ['পুরুষ ওয়ার্ড', 'M', 'bed', 120000, 4], ['কেবিন', 'C', 'cabin', 300000, 3]] as [$ward, $letter, $kind, $rate, $count]) {
+            for ($i = 0; $i < $count; $i++) {
+                // Two rows with the passage between them; cabins stand in one.
+                Bed::create(['branch_id' => $branch, 'ward' => $ward, 'label' => $letter.($i + 1), 'kind' => $kind, 'rate' => $rate, 'col' => $kind === 'cabin' ? $i + 1 : intdiv($i, 2) + 1, 'row' => $kind === 'cabin' ? 1 : $i % 2 + 1, 'state' => 'free', 'active' => true]);
+            }
+        }
+        Package::create(['name' => 'সিজার প্যাকেজ (নমুনা)', 'price' => 2500000, 'bed_days' => 3, 'drugs' => true, 'operation' => true, 'includes' => 'অপারেশন, অজ্ঞান করা, তিন রাত বেড, ওয়ার্ডের ওষুধ', 'excludes' => 'রক্ত, শিশুর আলাদা চিকিৎসা, চতুর্থ রাত থেকে বেড, টেস্ট', 'active' => true]);
+        foreach ([['Inj. Demo-P', 'drug', 6000, false], ['Tab. Demo-A', 'drug', 1200, false], ['Saline Demo 500 ml', 'drug', 12000, false], ['Inj. Demo-Controlled', 'drug', 9000, true], ['IV set (demo)', 'supply', 8000, false], ['Gauze pack (demo)', 'supply', 5000, false]] as [$name, $kind, $sell, $controlled]) {
+            Item::create(['name' => $name, 'kind' => $kind, 'unit' => 'pcs', 'lead_days' => 3, 'sell' => $sell, 'controlled' => $controlled]);
+        }
+        $org->put('consent_text', array_fill_keys(array_keys(WardDesk::CONSENTS), "নমুনা লেখা, সই নেওয়ার জন্য নয়।\nএখানে আপনার আইনজীবী ও ডাক্তারের দেখা লেখা বসবে।"));
+    }
+
+    /** Admissions, doses, an operation now and then, and going home. */
+    private function wards(Org $org, CarbonImmutable $day, int $ago, CarbonImmutable $real): void
+    {
+        $ward = app(WardDesk::class);
+        $nurse = $this->people['nurse'];
+        $doctors = $this->doctors();
+        $end = $ago === 0 ? $real : $day->setTime(21, 0);
+        $go = function (int $h, int $m, Member $who) use ($org, $day, $end): bool {
+            $at = $day->setTime($h, $m);
+            $this->at($at->min($end));
+            Tenant::enter($org, $who);
+
+            return $at->lt($end);
+        };
+        $this->at($day->setTime(0, 5));
+        Tenant::enter($org, $this->people['owner']);
+        $ward->midnight();
+        Bed::where('state', 'cleaning')->update(['state' => 'free']);
+        foreach (Admission::with('patient')->whereIn('state', ['admitted', 'treated'])->get() as $a) {
+            $nights = (int) $a->admitted_at->startOfDay()->diffInDays($day->startOfDay());
+            foreach (['08:00' => 8, '14:00' => 14, '20:00' => 20] as $slot => $hour) {
+                if (! $go($hour, mt_rand(2, 20), $nurse)) {
+                    break;
+                }
+                $ward->write($a, 'vital', ['bp' => mt_rand(108, 136).'/'.mt_rand(68, 88), 'pulse' => (string) mt_rand(68, 96), 'temp' => $this->near(98.8, 0.6, 1), 'resp' => (string) mt_rand(14, 20), 'spo2' => (string) mt_rand(95, 99)]);
+                foreach (WardOrder::where('admission_id', $a->id)->whereNull('stopped_at')->get() as $o) {
+                    in_array($slot, $o->times ?? [], true) && $ward->give($o, ['slot' => $slot, 'given' => true, 'qty' => 1]);
+                }
+            }
+            if ($nights >= 1 + $a->id % 4 && $ago > 0 && $a->operations()->whereIn('state', ['planned', 'started'])->doesntExist()) {
+                $go(20, 30, Member::findOrFail($a->doctor_id));
+                $a = $ward->discharge($a, ['way' => 'home', 'diagnosis' => 'নমুনা, বানানো', 'treatment' => 'নমুনা চিকিৎসা, বানানো', 'medicines' => ['Tab. Demo-A, 1+0+1, ৫ দিন'], 'advice' => 'নমুনা লেখা, রোগীর কাজে নয়', 'return_on' => $day->addDays(7)->format('Y-m-d')], self::PIN);
+                $go(20, 45, $this->people['reception']);
+                $due = $ward->sums($a)['due'];
+                $due > 0 && $ward->pay($a, ['uuid' => (string) Str::uuid(), 'amount' => $due, 'method' => 'cash'], null);
+                $ward->leave($ward->settle($a, 'cash', null, null), $a->births()->pluck('pair_code')->all());
+            }
+        }
+        $new = $ago === 0 ? 2 : (mt_rand(0, 2) > 0 ? 1 : 0) + ($ago < 3 ? 2 : 0);
+        for ($i = 0; $i < $new; $i++) {
+            $cut = $ago < 3 ? $i === 0 : mt_rand(0, 3) === 0;
+            $who = $this->somebody();
+            $cut && $who = ['sex' => 'female', 'age' => (string) mt_rand(21, 36), 'name' => self::WOMEN[array_rand(self::WOMEN)]] + $who;
+            $bed = Bed::where('state', 'free')->where('label', 'like', (mt_rand(0, 3) === 0 ? 'C' : ($who['sex'] === 'male' ? 'M' : 'F')).'%')->orderBy('id')->first();
+            if ($bed === null || ! $go(10, 10 + $i * 7, $this->people['reception'])) {
+                continue;
+            }
+            $doctor = $doctors[$i % 2];
+            $a = $ward->admit(['uuid' => (string) Str::uuid(), 'patient' => $who, 'doctor_id' => $doctor->id, 'bed_id' => $bed->id, 'package_id' => $cut ? Package::value('id') : null, 'guardian' => 'নমুনা স্বজন', 'guardian_phone' => '01000000000', 'reason' => 'নমুনা কারণ, বানানো', 'consents' => $cut ? ['admission', 'operation', 'anaesthesia'] : ['admission'], 'advance' => $cut ? 1500000 : 500000, 'method' => mt_rand(0, 2) ? 'cash' : 'bkash'], null);
+            if (! $go(10, 40, $doctor)) {
+                continue;
+            }
+            $ward->order($a, ['kind' => 'drug', 'text' => 'Inj. Demo-P, নমুনা নির্দেশ', 'times' => ['08:00', '14:00', '20:00'], 'item_id' => Item::where('name', 'Inj. Demo-P')->value('id')]);
+            $ward->order($a, ['kind' => 'fluid', 'text' => 'Saline Demo 500 ml, নমুনা নির্দেশ', 'times' => ['14:00'], 'item_id' => Item::where('name', 'Saline Demo 500 ml')->value('id')]);
+            $pain = $ward->order($a, ['kind' => 'drug', 'text' => 'Inj. Demo-Controlled, দরকার হলে (নমুনা)', 'item_id' => Item::where('controlled', true)->value('id')]);
+            if ($cut) {
+                $theatre = app(TheatreDesk::class);
+                $busy = Operation::whereDate('starts_at', $day->format('Y-m-d'))->whereIn('state', ['planned', 'started'])->exists();
+                if ($busy) {
+                    continue;
+                }
+                $o = $theatre->plan($a, ['name' => 'নমুনা অপারেশন (ডেমো)', 'starts_at' => ($ago === 0 ? $real->addHours(2) : $day->setTime(16, 0))->toIso8601String(), 'minutes' => 60, 'surgeon_id' => $doctors[1]->id, 'assistant_id' => $doctors[0]->id, 'anaesthetist_id' => $doctors[2]->id, 'charge' => 1200000, 'surgeon_fee' => 600000]);
+                if ($ago > 0) {
+                    $go(16, 2, $doctors[1]);
+                    $theatre->start($o, array_keys(TheatreDesk::BEFORE));
+                    $go(16, 40, $doctors[1]);
+                    $theatre->born($a, ['born_at' => now()->toIso8601String(), 'grams' => mt_rand(2500, 3600), 'way' => 'caesarean', 'sex' => mt_rand(0, 1) ? 'male' : 'female', 'father' => 'নমুনা বাবা']);
+                    $go(17, 0, $doctors[1]);
+                    $theatre->finish($o, array_keys(TheatreDesk::AFTER), [['item_id' => Item::where('name', 'Gauze pack (demo)')->value('id'), 'qty' => 3]], 'নমুনা নোট, রোগীর কাজে নয়।');
+                    $go(18, 0, $nurse);
+                    $ward->give($pain, ['given' => true, 'qty' => 1, 'witness_id' => $doctors[2]->id]);
+                }
+            }
+        }
     }
 
     /** What one test uses, and two suppliers with different prices. */
@@ -326,6 +433,7 @@ class DemoSeeder extends Seeder
             }
         }
         $this->dayMore($org, $day, $ago, $real);
+        $org->hasClinic() && $this->wards($org, $day, $ago, $real);
     }
 
     /** @return array{name: string, sex: string, age: string, phone: string, new_for_sure: true, consent: true} */
