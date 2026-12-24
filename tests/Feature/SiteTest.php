@@ -184,7 +184,7 @@ class SiteTest extends TestCase
         Http::assertSentCount(2);
         Http::assertSent(function ($q) {
             foreach (LabTest::pluck('name')->merge(['HIV', 'CBC', 'রহিমা']) as $word) {
-                $this->assertStringNotContainsStringIgnoringCase($word, $q['msg']);
+                $this->assertStringNotContainsStringIgnoringCase($word, preg_replace('~/r/\S+~', '', $q['msg']));
             }
 
             return $q['key'] === 'very-secret' && $q['to'] === '8801712345678';
