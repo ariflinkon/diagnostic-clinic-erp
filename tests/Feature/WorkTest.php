@@ -453,6 +453,13 @@ class WorkTest extends TestCase
         $company = Corporate::create(['name' => 'Demo Garments', 'credit_limit' => 0, 'active' => true]);
         $this->bill(['cbc'], ['corporate_id' => $company->id, 'price_list' => 'corporate']);
         $this->at($this->owner)->getJson('/api/companies')->assertOk()->assertJsonPath('0.due', 40000);
+        // Once the company gave a list of its people, only they come on its account.
+        $company->update(['check_on' => now()->format('Y-m-d')]);
+        $this->thing('corporate_people', ['corporate_id' => $company->id, 'staff_no' => 'G-7', 'name' => 'করিম']);
+        $this->refused('STAFF_NO', fn () => $this->bill(['cbc'], ['corporate_id' => $company->id, 'price_list' => 'corporate', 'staff_no' => 'G-8']));
+        $this->assertSame('G-7', $this->bill(['cbc'], ['corporate_id' => $company->id, 'price_list' => 'corporate', 'staff_no' => 'G-7'])->staff_no);
+        $this->at($this->owner)->getJson("/api/catalogue?corporate=$company->id")->assertOk()->assertJsonPath('people.0.staff_no', 'G-7')->assertJsonPath('corporates.0.today', true);
+        $this->assertStringStartsWith('%PDF', $this->get("/api/companies/$company->id/statement?month=".now()->format('Y-m'))->assertOk()->getContent());
         $id = $this->thing('licences', ['kind' => 'trade', 'number' => 'T-1', 'ends_on' => now()->addDays(20)->format('Y-m-d')]);
         $at = $this->at($this->owner);
         $at->post("/api/law/licences/$id/paper", ['file' => UploadedFile::fake()->image('trade.jpg', 300, 400)])->assertOk();

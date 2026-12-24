@@ -11,7 +11,7 @@ import { OfflinePaper, type Paper } from '../parts/paper';
 import { SamplePath } from '../parts/path';
 import { Dialog, fail, Field, Form, State, tell, useBusy } from '../parts/ui';
 
-type Catalogue = { items: Item[]; corporates: { id: number; name: string }[]; referrers: { id: number; name: string }[]; busy: number };
+type Catalogue = { items: Item[]; corporates: { id: number; name: string; today: boolean }[]; people?: { staff_no: string; name: string }[]; referrers: { id: number; name: string }[]; busy: number };
 export type Bill = {
     id: number; no: string; state: string; day: string; at: string; by: string; patient: Person; gross: number; discount: number; discount_reason: string | null; net: number; paid: number; due: number; back: number; urgent: boolean; promised_at: string | null; practice: boolean;
     lines: { id: number; name: string; price: number; discount: number; cancelled: boolean }[]; payments: { method: string; amount: number; ref: string | null }[]; samples: { id: number; barcode: string; tube: string | null; specimen: string | null; state: string }[];
@@ -19,7 +19,7 @@ export type Bill = {
 };
 type Row = { id: number; no: string; patient: string; net: number; due: number; state: string; urgent: boolean; promised_at: string | null; fee: boolean; ready: number; tests: number; at: string };
 export const WAYS: Record<string, () => string> = { cash: () => t('নগদ', 'Cash'), bkash: () => 'bKash', nagad: () => 'Nagad', card: () => t('কার্ড', 'Card'), bank: () => t('ব্যাংক', 'Bank') };
-const EMPTY = { text: '', patient: null as Person | null, name: '', age: '', sex: '', address: '', fresh: false, discount: '', dept: '', reason: '', cash: '', way: 'cash', ref: '', second: '', way2: 'bkash', corporate: '', referrer: '', gift: false, source: 'self', pregnant: '', night: false, consent: true, card: '', visit: null as number | null };
+const EMPTY = { text: '', patient: null as Person | null, name: '', age: '', sex: '', address: '', fresh: false, discount: '', dept: '', reason: '', cash: '', way: 'cash', ref: '', second: '', way2: 'bkash', corporate: '', staff: '', referrer: '', gift: false, source: 'self', pregnant: '', night: false, consent: true, card: '', visit: null as number | null };
 
 /** The printed slip, growing while the line is typed. */
 function Slip({ children }: { children: ReactNode }) { return <div className="slip px-5 pt-4 pb-6">{children}</div>; }
@@ -96,7 +96,7 @@ export function Reception() {
         const payments = practice ? [] : [[b.way, cash, b.ref], [b.way2, second, '']].filter(([, n]) => (n as number) > 0).map(([method, amount, ref]) => ({ uuid: uuid(), method, amount, ref: ref || null }));
         const body: Record<string, any> = {
             uuid: id.current, ...(b.patient ? { patient_id: b.patient.id } : { patient: { name: b.name.trim(), phone: phone || null, sex: b.sex || null, ...(/[/-]/.test(b.age) ? { born_on: en(b.age).split(/[/-]/).map((x) => x.padStart(2, '0')).reverse().join('-') } : { age: en(b.age) || null }), address: b.address || null, consent: b.consent, new_for_sure: force } }),
-            items, fee_to_patient: b.gift && !!b.referrer, discounts: b.gift && b.referrer ? [] : sum.ds, discount_reason: b.reason || null, payments, urgent: read_.urgent, source: b.referrer ? 'doctor' : b.source, referrer_id: b.referrer ? +b.referrer : null, corporate_id: b.corporate ? +b.corporate : null,
+            items, fee_to_patient: b.gift && !!b.referrer, discounts: b.gift && b.referrer ? [] : sum.ds, discount_reason: b.reason || null, payments, urgent: read_.urgent, source: b.referrer ? 'doctor' : b.source, referrer_id: b.referrer ? +b.referrer : null, corporate_id: b.corporate ? +b.corporate : null, staff_no: b.corporate ? en(b.staff).trim() || null : null,
             price_list: b.corporate ? 'corporate' : b.night ? 'night' : 'general', card: b.card.trim() || null, visit_id: b.visit, pregnant: b.pregnant === '' ? null : b.pregnant === 'y', expected_net: sum.net, practice,
         };
         try {
@@ -192,7 +192,8 @@ export function Reception() {
                     <div className="mt-2 grid grid-cols-2 gap-3 md:grid-cols-4">
                         <Field label={t('আরও টাকা', 'More money')}>{(i) => <input id={i} className={field} value={b.second} onChange={(e) => set({ second: e.target.value })} {...f()} />}</Field>
                         <Field label={t('কীভাবে', 'By')}>{(i) => <select id={i} className="in" value={b.way2} onChange={(e) => set({ way2: e.target.value })} {...f()}>{Object.entries(WAYS).map(([k, n]) => <option key={k} value={k}>{n()}</option>)}</select>}</Field>
-                        <Field label={t('কোম্পানির রোগী', 'Company')}>{(i) => <select id={i} className="in" value={b.corporate} onChange={(e) => set({ corporate: e.target.value })} {...f()}><option value="">{t('না', 'No')}</option>{list?.corporates.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</Field>
+                        <Field label={t('কোম্পানির রোগী', 'Company')}>{(i) => <select id={i} className="in" value={b.corporate} onChange={(e) => set({ corporate: e.target.value, staff: '' })} {...f()}><option value="">{t('না', 'No')}</option>{list?.corporates.map((c) => <option key={c.id} value={c.id}>{c.name}{c.today && t(' (আজ চেকআপ)', ' (check-up today)')}</option>)}</select>}</Field>
+                        {b.corporate && !!list?.people?.length && <Field label={t('কর্মী নম্বর', 'Staff number')}>{(i) => <><input id={i} className={field} list="staff-list" value={b.staff} onChange={(e) => { const p = list.people!.find((x) => x.staff_no === en(e.target.value).trim()); set({ staff: e.target.value, ...(p && !b.patient && !b.name ? { name: p.name } : {}) }); }} {...f()} /><datalist id="staff-list">{list.people!.map((p) => <option key={p.staff_no} value={p.staff_no}>{p.name}</option>)}</datalist></>}</Field>}
                         <Field label={t('কে পাঠালেন', 'Sent by')}>{(i) => <select id={i} className="in" value={b.referrer} onChange={(e) => set({ referrer: e.target.value })} {...f()}><option value="">{t('নিজে এসেছেন', 'Came alone')}</option>{list?.referrers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</Field>
                         {b.referrer && work.org.referral && <label className="flex items-center gap-2"><input type="checkbox" checked={b.gift} onChange={(e) => set({ gift: e.target.checked, discount: '', card: '' })} {...f()} />{t('রেফারেল ফি রোগীকে ছাড়', 'Give the referral fee to the patient')}</label>}
                         <Field label={t('গর্ভবতী কি না', 'Pregnant')}>{(i) => <select id={i} className="in" value={b.pregnant} onChange={(e) => set({ pregnant: e.target.value })} {...f()}><option value="">{t('জিজ্ঞেস করা হয়নি', 'Not asked')}</option><option value="y">{t('হ্যাঁ', 'Yes')}</option><option value="n">{t('না', 'No')}</option></select>}</Field>

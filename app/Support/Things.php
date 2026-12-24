@@ -21,6 +21,7 @@ final class Things
             'method' => ['পদ্ধতি', 'Method', 'text', 'nullable|string|max:120'],
             'minutes' => ['রিপোর্টে কত মিনিট', 'Minutes to report', 'number', 'required|integer|min:1|max:60000'],
             'run_days' => ['কোন দিন করা হয়', 'Days it is run', 'days', 'required|string|regex:/^[1-7]{1,7}$/'],
+            'run_at' => ['একসঙ্গে (ব্যাচে) করলে কয়টায়', 'Hour of the batch, if it is run in one', 'time', 'nullable|date_format:H:i'],
             'prep' => ['রোগীর প্রস্তুতি', 'Preparation', 'long', 'nullable|string|max:500'],
             'consumables' => ['টিউব ও সুইয়ের খরচ', 'Cost of tube and needle', 'money', 'nullable|integer|min:0'],
             'reader_fee' => ['রিপোর্ট পড়ার ফি', 'Reading fee', 'money', 'nullable|integer|min:0'],

@@ -1,5 +1,5 @@
 /** The sums of a bill in the browser. The same rules as App\Domain\Bill; the server works them out again and refuses when they differ. */
-export type Item = { type: 'test' | 'panel'; id: number; code: string; name: string; dept: string; kind?: 'lab' | 'imaging'; specimen?: string | null; tube?: string | null; minutes?: number; run_days?: string; prep?: string | null; price: number | null; tests?: number[] };
+export type Item = { type: 'test' | 'panel'; id: number; code: string; name: string; dept: string; kind?: 'lab' | 'imaging'; specimen?: string | null; tube?: string | null; minutes?: number; run_days?: string; run_at?: string | null; prep?: string | null; price: number | null; tests?: number[] };
 export type Discount = { kind: 'percent' | 'amount'; value: string | number; dept?: 'pathology' | 'imaging' };
 export type Line = Item & { charged: number; discount: number; own: number[]; group: 'pathology' | 'imaging' };
 
@@ -51,8 +51,10 @@ export function promise(ls: Line[], all: Item[], urgent: boolean, busy = 1, from
     for (const id of ls.flatMap((l) => l.own)) {
         const t = test.get(id);
         if (!t) continue;
+        const [h, m] = (t.run_at ?? '09:00').split(':').map(Number), hour = (h * 60 + m) * 6e4;
         let start = from + six;
-        for (let i = 0; i < 7 && !(t.run_days || '1234567').includes(String(new Date(start).getUTCDay() || 7)); i++) start = Math.floor(start / 864e5 + 1) * 864e5 + 9 * 3600e3;
+        if (t.run_at) { const batch = Math.floor(start / 864e5) * 864e5 + hour; start = start > batch ? batch + 864e5 : batch; }
+        for (let i = 0; i < 7 && !(t.run_days || '1234567').includes(String(new Date(start).getUTCDay() || 7)); i++) start = Math.floor(start / 864e5 + 1) * 864e5 + hour;
         last = Math.max(last, start + (urgent ? Math.floor((t.minutes ?? 0) / 2) : (t.minutes ?? 0) * busy) * 6e4);
     }
     return last ? new Date(Math.ceil(last / 3e5) * 3e5 - six) : null;

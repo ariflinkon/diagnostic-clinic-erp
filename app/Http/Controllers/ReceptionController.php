@@ -11,6 +11,7 @@ use App\Models\Bill;
 use App\Models\Branch;
 use App\Models\Card;
 use App\Models\Corporate;
+use App\Models\CorporatePerson;
 use App\Models\Order;
 use App\Models\Patient;
 use App\Models\Referrer;
@@ -41,7 +42,8 @@ class ReceptionController extends Controller
         $counter = Shell::counter($request);
         $company = $request->integer('corporate') ?: null;
 
-        return response()->json(['items' => PriceList::catalogue($counter?->branch_id, $company ? 'corporate' : $request->input('list', 'general'), $company), 'corporates' => Corporate::where('active', true)->orderBy('name')->get(['id', 'name']),
+        return response()->json(['items' => PriceList::catalogue($counter?->branch_id, $company ? 'corporate' : $request->input('list', 'general'), $company), 'corporates' => Corporate::where('active', true)->orderBy('name')->get()->map(fn (Corporate $c) => ['id' => $c->id, 'name' => $c->name, 'today' => (bool) $c->check_on?->isToday()])->sortByDesc('today')->values(),
+            'people' => $company ? CorporatePerson::where('corporate_id', $company)->orderBy('staff_no')->get(['staff_no', 'name']) : [],
             'referrers' => Referrer::where('active', true)->orderBy('name')->get(['id', 'name']), 'busy' => $this->busy()]);
     }
 
@@ -124,7 +126,7 @@ class ReceptionController extends Controller
             'fee_to_patient' => 'boolean', 'discounts' => 'array|max:5', 'discounts.*.kind' => 'required|in:percent,amount', 'discounts.*.value' => 'required', 'discounts.*.dept' => 'nullable|in:pathology,imaging', 'discount_reason' => 'nullable|string|max:300',
             'payments' => 'array|max:4', 'payments.*.uuid' => 'required|uuid', 'payments.*.method' => 'required|in:cash,bkash,nagad,card,bank', 'payments.*.amount' => 'required|integer|min:1', 'payments.*.ref' => 'nullable|string|max:60',
             'card' => 'nullable|string|max:12', 'visit_id' => 'nullable|integer', 'urgent' => 'boolean', 'source' => 'in:self,doctor,old,online', 'referrer_id' => ['nullable', Valid::exists('referrers', 'id')->where('org_id', Tenant::id())], 'corporate_id' => ['nullable', Valid::exists('corporates', 'id')->where('org_id', Tenant::id())],
-            'price_list' => 'in:general,corporate,night', 'pregnant' => 'nullable|boolean', 'expected_net' => 'nullable|integer', 'practice' => 'boolean', 'receipt_code' => 'nullable|digits:6', 'offline' => 'nullable|array', 'offline.seq' => 'required_with:offline|integer', 'offline.at' => 'required_with:offline|date',
+            'staff_no' => 'nullable|string|max:40', 'price_list' => 'in:general,corporate,night', 'pregnant' => 'nullable|boolean', 'expected_net' => 'nullable|integer', 'practice' => 'boolean', 'receipt_code' => 'nullable|digits:6', 'offline' => 'nullable|array', 'offline.seq' => 'required_with:offline|integer', 'offline.at' => 'required_with:offline|date',
         ]);
         if (isset($data['patient'])) {
             $data['patient'] = $this->patientData($request, 'patient.')['patient'];

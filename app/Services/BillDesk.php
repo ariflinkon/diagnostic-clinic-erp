@@ -11,6 +11,7 @@ use App\Models\Bill;
 use App\Models\BillLine;
 use App\Models\Card;
 use App\Models\Corporate;
+use App\Models\CorporatePerson;
 use App\Models\Counter;
 use App\Models\Order;
 use App\Models\Panel;
@@ -65,7 +66,7 @@ final class BillDesk
                 // The price changed while the counter was away, or on another computer. A person decides, not the software.
                 throw new Refused('দাম বদলেছে। নতুন অঙ্ক দেখে আবার নিশ্চিত করুন।', 'PRICE_CHANGED', ['net' => $total['net']], 409);
             }
-            $this->checkCorporate($data['corporate_id'] ?? null, $total['net']);
+            $staff = $this->checkCorporate($data['corporate_id'] ?? null, $total['net'], trim((string) ($data['staff_no'] ?? '')));
             $urgent = (bool) ($data['urgent'] ?? false);
             $promised = $this->promise($tests, $at, $urgent);
             $token = rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '=');
@@ -74,7 +75,7 @@ final class BillDesk
                 'uuid' => $data['uuid'], 'counter_id' => $counter->id, 'branch_id' => $counter->branch_id, 'seq' => $counter->next_bill, 'no' => $counter->letter.'-'.str_pad((string) $counter->next_bill, 6, '0', STR_PAD_LEFT),
                 'patient_id' => $patient->id, 'shift_id' => $this->shift($counter)?->id, 'day' => $at->format('Y-m-d'), 'state' => 'final', 'gross' => $total['gross'], 'discount' => $total['discount'], 'net' => $total['net'],
                 'discount_reason' => $data['discount_reason'] ?? null, 'card_id' => $card?->id, 'discount_by' => $total['discount'] > 0 ? ($card->approved_by ?? $member?->id) : null, 'source' => $data['source'] ?? 'self', 'referrer_id' => $data['referrer_id'] ?? null, 'fee_to_patient' => $gift,
-                'corporate_id' => $data['corporate_id'] ?? null, 'price_list' => $data['price_list'] ?? 'general', 'urgent' => $urgent, 'pregnant' => $data['pregnant'] ?? null, 'promised_at' => $promised,
+                'corporate_id' => $data['corporate_id'] ?? null, 'staff_no' => $staff, 'price_list' => $data['price_list'] ?? 'general', 'urgent' => $urgent, 'pregnant' => $data['pregnant'] ?? null, 'promised_at' => $promised,
                 'link_token' => $token, 'link_hash' => hash('sha256', $token), 'receipt_code' => $data['receipt_code'] ?? str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT),
                 'link_until' => now()->addDays(config('clinic.link_days')), 'practice' => $practice, 'member_id' => $member->id,
             ]);
@@ -197,10 +198,11 @@ final class BillDesk
         }
     }
 
-    private function checkCorporate(?int $id, int $net): void
+    /** The number on the staff list of the company. A company without a list pays for whoever it sends. */
+    private function checkCorporate(?int $id, int $net, string $staff): ?string
     {
         if ($id === null) {
-            return;
+            return null;
         }
         $company = Corporate::where('active', true)->findOrFail($id);
         if ($company->valid_until !== null && $company->valid_until->endOfDay()->isPast()) {
@@ -209,10 +211,15 @@ final class BillDesk
         if ($company->credit_limit > 0 && Ledger::balance('1110', party: ['corporates', $id]) + $net > $company->credit_limit) {
             throw new Refused('এই প্রতিষ্ঠানের বাকির সীমা পার হয়ে যাবে।', 'CREDIT_LIMIT');
         }
+        if (CorporatePerson::where('corporate_id', $id)->exists() && ! CorporatePerson::where('corporate_id', $id)->where('staff_no', $staff)->exists()) {
+            throw new Refused('এই প্রতিষ্ঠানের তালিকায় এই কর্মী নম্বর নেই।', 'STAFF_NO');
+        }
+
+        return $staff === '' ? null : $staff;
     }
 
     /**
-     * When the last test is ready: the next day the test is run, and the time it takes.
+     * When the last test is ready: the next day the test is run, at its hour when it is run in a batch, and the time it takes.
      *
      * @param  iterable<Test>  $tests
      */
@@ -221,8 +228,13 @@ final class BillDesk
         $last = null;
         foreach ($tests as $test) {
             $start = $from;
+            $hour = $test->run_at === null ? [9, 0] : array_map('intval', explode(':', $test->run_at));
+            if ($test->run_at !== null) {
+                $batch = $from->setTime(...$hour);
+                $start = $from->gt($batch) ? $batch->addDay() : $batch;
+            }
             for ($i = 0; $i < 7 && ! str_contains($test->run_days ?: '1234567', (string) $start->dayOfWeekIso); $i++) {
-                $start = $start->addDay()->setTime(9, 0);
+                $start = $start->addDay()->setTime(...$hour);
             }
             $ready = $start->addMinutes($urgent ? intdiv($test->minutes, 2) : $test->minutes);
             $last = $last === null || $ready->gt($last) ? $ready : $last;

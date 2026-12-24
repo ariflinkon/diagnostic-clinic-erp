@@ -11,6 +11,7 @@ use App\Services\BillDesk;
 use App\Services\Ledger;
 use App\Services\PriceList;
 use App\Support\Series;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -70,6 +71,16 @@ class MoneyTest extends TestCase
         // CBC and ESR share a tube, creatinine has its own.
         $this->assertSame(2, $bill->samples()->count());
         $this->assertSame(['lavender', 'yellow'], $bill->samples()->orderBy('tube')->pluck('tube')->all());
+    }
+
+    public function test_the_promised_time_knows_the_days_and_the_hour_of_a_batch(): void
+    {
+        $this->org();
+        $test = fn (?string $at, string $days) => tap($this->oneTest('tp'), fn ($t) => $t->update(['minutes' => 60, 'run_at' => $at, 'run_days' => $days]));
+        $ready = fn ($t, string $from) => app(BillDesk::class)->promise([$t], CarbonImmutable::parse($from))->format('m-d H:i');
+        // 2026-12-24 is a Thursday, day 4.
+        $this->assertSame(['12-24 11:00', '12-24 16:00', '12-25 16:00'], [$ready($test(null, '1234567'), '2026-12-24 10:00'), $ready($test('15:00', '1234567'), '2026-12-24 10:00'), $ready($test('15:00', '1234567'), '2026-12-24 15:30')]);
+        $this->assertSame(['12-26 10:00', '12-26 16:00', '12-31 16:00'], [$ready($test(null, '6'), '2026-12-24 10:00'), $ready($test('15:00', '6'), '2026-12-24 10:00'), $ready($test('15:00', '4'), '2026-12-24 15:30')]);
     }
 
     public function test_the_price_of_the_day_and_the_limit_of_the_government(): void

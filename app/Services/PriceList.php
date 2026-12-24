@@ -52,7 +52,7 @@ final class PriceList
         $tests = Test::where('active', true)->orderBy('sort')->orderBy('code')->get();
 
         return $tests->map(fn (Test $t) => ['type' => 'test', 'id' => $t->id, 'code' => $t->code, 'name' => $t->name, 'dept' => $t->dept, 'kind' => $t->kind, 'specimen' => $t->specimen, 'tube' => $t->tube, 'minutes' => $t->minutes,
-            'run_days' => $t->run_days, 'prep' => $t->prep, 'price' => $price('test', $t->id, $t->code), 'secret' => $t->secret])
+            'run_days' => $t->run_days, 'run_at' => $t->run_at, 'prep' => $t->prep, 'price' => $price('test', $t->id, $t->code), 'secret' => $t->secret])
             ->concat(Panel::where('active', true)->orderBy('code')->get()->map(fn (Panel $p) => ['type' => 'panel', 'id' => $p->id, 'code' => $p->code, 'name' => $p->name, 'dept' => $tests->firstWhere('id', $p->test_ids[0] ?? 0)?->dept ?? 'pathology',
                 'price' => $price('panel', $p->id, $p->code), 'tests' => $p->test_ids]))->values()->all();
     }
