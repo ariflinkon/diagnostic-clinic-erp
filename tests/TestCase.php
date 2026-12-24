@@ -1,0 +1,130 @@
+<?php
+
+namespace Tests;
+
+use App\Models\Counter;
+use App\Models\Member;
+use App\Models\Order;
+use App\Models\Org;
+use App\Models\Range;
+use App\Models\Test;
+use App\Models\TestField;
+use App\Models\User;
+use App\Services\BillDesk;
+use App\Services\LabDesk;
+use App\Services\OrgSetup;
+use App\Services\Pins;
+use App\Services\PriceList;
+use App\Services\SampleDesk;
+use App\Support\Catalogue;
+use App\Support\Tenant;
+use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
+use Illuminate\Support\Str;
+
+abstract class TestCase extends BaseTestCase
+{
+    protected const PIN = '274951';
+
+    private static int $hub = 0;
+
+    protected function tearDown(): void
+    {
+        Tenant::leave();
+        parent::tearDown();
+    }
+
+    /** An organisation with the prices of section 14, and its owner at work. */
+    protected function org(string $kind = 'both', string $name = 'নমুনা ডায়াগনস্টিক'): Org
+    {
+        $user = User::create(['hub_id' => ++self::$hub + 1000, 'name' => 'Owner '.self::$hub, 'email' => 'owner'.self::$hub.'@example.com']);
+        $org = app(OrgSetup::class)->create($user, $name, $kind);
+        $org->update(['access' => ['status' => 'active', 'active' => true, 'plan' => 'both', 'ends_at' => now()->addYear()->timestamp], 'access_at' => now(), 'setup_done_at' => now()]);
+        Tenant::enter($org);
+        Tenant::enter($org, Member::firstOrFail());
+        Catalogue::install();
+        foreach (['cbc' => 40000, 'lip' => 100000, 'cre' => 35000, 'usg-wa' => 120000, 'usg-preg' => 120000, 'hiv' => 60000, 'bg' => 20000, 'tp' => 50000, 'ca' => 40000, 'esr' => 20000] as $code => $amount) {
+            PriceList::set('test', $this->testRow($code)->id, $amount);
+        }
+
+        return $org;
+    }
+
+    /** @param array<string, mixed> $more */
+    protected function member(array $roles, array $more = []): Member
+    {
+        $user = User::create(['hub_id' => ++self::$hub + 1000, 'name' => implode('-', $roles).self::$hub]);
+        $member = Member::create($more + ['user_id' => $user->id, 'name' => $user->name, 'roles' => $roles, 'discount_limit' => '10']);
+        Pins::set($member, self::PIN);
+
+        return $member;
+    }
+
+    protected function signer(array $more = []): Member
+    {
+        return $this->member(['signer'], $more + ['qualified' => true, 'bmdc_no' => 'TEST-1', 'bmdc_until' => now()->addYear()->format('Y-m-d'), 'title' => 'Consultant Pathologist', 'degrees' => 'MBBS (demo)', 'sees_secret' => true]);
+    }
+
+    protected function as(Member $member): void
+    {
+        Tenant::enter(Org::findOrFail($member->org_id), $member);
+    }
+
+    protected function testRow(string $code): Test
+    {
+        return Test::where('code', $code)->firstOrFail();
+    }
+
+    protected function field(string $code, string $test): TestField
+    {
+        return TestField::where('test_id', $this->testRow($test)->id)->where('code', $code)->firstOrFail();
+    }
+
+    /** @param list<string> $codes @param array<string, mixed> $more */
+    protected function bill(array $codes, array $more = []): \App\Models\Bill
+    {
+        $data = $more + ['uuid' => (string) Str::uuid(), 'items' => array_map(fn ($c) => ['type' => 'test', 'id' => $this->testRow($c)->id], $codes)];
+        isset($data['patient_id']) || $data += ['patient' => ['name' => 'রহিমা বেগম', 'phone' => '01712345678', 'age' => '34', 'sex' => 'female', 'new_for_sure' => true]];
+
+        return app(BillDesk::class)->create(Counter::firstOrFail(), $data);
+    }
+
+    /** Takes and receives every sample of a bill. */
+    protected function receive(\App\Models\Bill $bill): void
+    {
+        foreach ($bill->samples()->where('state', 'waiting')->get() as $sample) {
+            app(SampleDesk::class)->receive(app(SampleDesk::class)->take($sample, true));
+        }
+    }
+
+    protected function order(\App\Models\Bill $bill, string $code): Order
+    {
+        return Order::where('bill_id', $bill->id)->where('test_id', $this->testRow($code)->id)->with(['test', 'sample', 'bill', 'patient'])->firstOrFail();
+    }
+
+    /** Only for tests, never for patients. */
+    protected function range(string $field, string $test, array $limits): Range
+    {
+        $owner = Tenant::member();
+
+        return Range::create($limits + ['field_id' => $this->field($field, $test)->id, 'source' => 'Test', 'starts_on' => '2020-01-01', 'proposed_by' => $owner->id, 'approved_by' => $owner->id, 'approved_at' => now()]);
+    }
+
+    protected function verified(\App\Models\Bill $bill, string $code, array $values): Order
+    {
+        $lab = app(LabDesk::class);
+
+        return $lab->verify($lab->enter($this->order($bill, $code), $values))->load(['test', 'sample', 'bill', 'patient']);
+    }
+
+    protected function refused(string $reason, callable $work): \App\Exceptions\Refused
+    {
+        try {
+            $work();
+        } catch (\App\Exceptions\Refused $e) {
+            $this->assertSame($reason, $e->reason, $e->getMessage());
+
+            return $e;
+        }
+        $this->fail("Not refused, but $reason was expected.");
+    }
+}
