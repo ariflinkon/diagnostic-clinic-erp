@@ -10,9 +10,9 @@ final class Roles
     public const ALL = ['owner', 'manager', 'reception', 'technologist', 'signer', 'radiographer', 'radiologist', 'doctor', 'nurse', 'accountant', 'store'];
 
     private const MAY = [
-        'owner' => ['patient.view', 'patient.write', 'bill.view', 'bill.create', 'bill.discount', 'bill.cancel', 'bill.approve', 'pay', 'shift', 'sample.view', 'sample.take', 'status.view', 'deliver', 'result.view',
+        'owner' => ['overview', 'patient.view', 'patient.write', 'bill.view', 'bill.create', 'bill.discount', 'bill.cancel', 'bill.approve', 'pay', 'shift', 'sample.view', 'sample.take', 'status.view', 'deliver', 'result.view',
             'profit.view', 'referral.view', 'books.view', 'books.write', 'stock', 'staff', 'settings', 'audit', 'machine.manage', 'imaging.view', 'serial', 'ward.view', 'admit', 'export', 'licence'],
-        'manager' => ['patient.view', 'patient.write', 'bill.view', 'bill.create', 'bill.discount', 'bill.approve', 'bill.cancel', 'pay', 'shift', 'sample.view', 'sample.take', 'status.view', 'deliver', 'stock', 'serial', 'ward.view', 'admit', 'audit', 'machine.manage'],
+        'manager' => ['overview', 'patient.view', 'patient.write', 'bill.view', 'bill.create', 'bill.discount', 'bill.approve', 'bill.cancel', 'pay', 'shift', 'sample.view', 'sample.take', 'status.view', 'deliver', 'stock', 'serial', 'ward.view', 'admit', 'audit', 'machine.manage'],
         'reception' => ['patient.view', 'patient.write', 'bill.view', 'bill.create', 'bill.discount', 'bill.ask', 'pay', 'shift', 'sample.view', 'sample.take', 'status.view', 'deliver', 'serial', 'admit'],
         'technologist' => ['patient.view', 'bill.view', 'sample.view', 'sample.take', 'sample.receive', 'status.view', 'result.view', 'result.write', 'result.verify', 'range.propose', 'qc.run', 'critical', 'stock.use'],
         'signer' => ['patient.view', 'bill.view', 'sample.view', 'sample.receive', 'status.view', 'result.view', 'result.write', 'result.verify', 'report.approve', 'range.propose', 'range.approve', 'qc.run', 'qc.manage', 'critical', 'earnings.own', 'imaging.view', 'imaging.write'],
@@ -20,7 +20,7 @@ final class Roles
         'radiologist' => ['imaging.own', 'imaging.write', 'report.approve', 'earnings.own'],
         'doctor' => ['serial', 'visit', 'result.own', 'earnings.own', 'status.view', 'patient.own', 'ward.order', 'critical'],
         'nurse' => ['patient.view', 'ward.view', 'ward.write', 'status.view', 'sample.take', 'sample.view', 'critical'],
-        'accountant' => ['patient.view', 'bill.view', 'bill.refund', 'pay', 'shift', 'profit.view', 'referral.view', 'books.view', 'books.write', 'status.view', 'export'],
+        'accountant' => ['overview', 'patient.view', 'bill.view', 'bill.refund', 'pay', 'shift', 'profit.view', 'referral.view', 'books.view', 'books.write', 'status.view', 'export'],
         'store' => ['stock', 'stock.use'],
     ];
 

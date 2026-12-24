@@ -32,7 +32,7 @@ export function Ward() {
                 <label className="relative w-56"><span className="sr-only">{t('নাম, বেড বা ভর্তি নম্বর', 'Name, bed or number')}</span><input className="in" placeholder={t('নাম, বেড বা ভর্তি নম্বর', 'Name, bed or number')} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { const b = beds.find((x) => hit(x) && x.in?.id); if (e.key === 'Enter' && b) setOpen(b.in!.id); }} /></label>
                 {may('admit') && <button className="do" onClick={() => setTake(true)}><Icon name="bed" />{t('নতুন ভর্তি', 'New admission')} <span className="key border-on">F2</span></button>}
             </header>
-            {tabs.length > 1 && <nav className="flex border-b border-line bg-sheet px-3">{tabs.map(([k, n]) => <button key={k} aria-current={tab === k} className={`min-h-11 px-4 ${tab === k ? 'pick font-semibold' : ''}`} onClick={() => setTab(k)}>{n}</button>)}</nav>}
+            {tabs.length > 1 && <nav className="flex overflow-x-auto border-b border-line bg-sheet px-3">{tabs.map(([k, n]) => <button key={k} aria-current={tab === k} className={`min-h-11 px-4 whitespace-nowrap max-sm:px-2 ${tab === k ? 'pick font-semibold' : ''}`} onClick={() => setTab(k)}>{n}</button>)}</nav>}
             <div className="min-h-0 flex-1 overflow-y-auto p-5">
                 {tab === 'cuts' ? <Cuts open={setOpen} /> : tab === 'book' ? <Book /> : <>
                     <State of={{ ...plan, data: beds }} icon="bed" empty={t('এখনো কোনো বেড লেখা নেই। সেটিংসে "বেড ও কেবিন"-এ ওয়ার্ড অনুযায়ী বেড যোগ করুন।', 'No bed is written yet. Add them under "Beds" in the settings.')} first={may('settings') && <a className="do" href={url('settings/beds')}>{t('বেড যোগ করুন', 'Add beds')}</a>} />
@@ -50,7 +50,7 @@ export function Ward() {
 function Place({ b, hit, press }: { b: Bed; hit: boolean; press: () => void }) {
     return <button style={{ gridColumn: b.col, gridRow: b.row }} onClick={press} disabled={b.state === 'busy' && !b.in?.id} aria-label={`${b.label}, ${b.state === 'free' ? t('খালি', 'free') : b.state === 'cleaning' ? t('পরিষ্কার হচ্ছে', 'being cleaned') : (b.in?.name ?? t('রোগী আছেন', 'taken'))}`}
         className={`bed-${b.state} ${b.kind === 'cabin' ? 'cabin' : ''} ${hit ? 'outline-3 outline-wine' : ''} relative flex h-24 flex-col p-2 pt-6 text-left`}>
-        <span className="num absolute top-0.5 left-2 text-s font-bold">{b.label}</span>{b.in && b.in.id && b.in.late > 0 && <span className="num absolute top-0.5 right-2 text-s font-bold text-high">{t(`${digits(b.in.late)} ওষুধ বাকি`, `${b.in.late} due`)}</span>}
+        <span className="num absolute top-0.5 left-2 text-s font-bold">{b.label}</span>{b.in && b.in.id && b.in.late > 0 && <span className="num absolute top-0.5 right-2 flex items-center gap-1 text-s font-bold text-high" title={t(`${digits(b.in.late)}টি ওষুধের সময় পেরিয়েছে`, `${b.in.late} doses are late`)}><Icon name="syringe" size={14} />{digits(b.in.late)}<span className="max-sm:hidden">{t('বাকি', 'due')}</span></span>}
         {b.state === 'busy' ? (b.in?.id ? <><strong className="line-clamp-2 leading-tight">{b.in.name}</strong><span className="num mt-auto truncate text-s">{b.in.age} · {t(`${digits(b.in.days)} দিন`, `day ${b.in.days}`)}{['discharge_ordered', 'settled', 'left', 'referred', 'died'].includes(b.in.state) && ' · ' + STANDS[b.in.state]()}</span></> : <span className="text-s">{t('রোগী আছেন', 'Taken')}</span>) : <span className="mt-auto text-s text-soft">{b.state === 'free' ? money(b.rate) : t('পরিষ্কার হচ্ছে', 'Being cleaned')}</span>}
     </button>;
 }

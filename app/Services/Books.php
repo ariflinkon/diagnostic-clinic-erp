@@ -22,6 +22,8 @@ use App\Models\Shift;
 use App\Models\StaffJob;
 use App\Support\Tenant;
 use App\Support\Trail;
+use Carbon\CarbonImmutable;
+use DateTimeInterface;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -206,13 +208,23 @@ final class Books
         return $out;
     }
 
+    /** Money that came in between two moments, by way: bills and what the patients of the ward paid. @return Collection<string, int> */
+    public static function taken(DateTimeInterface $from, DateTimeInterface $to): Collection
+    {
+        $sums = collect();
+        foreach ([Payment::query(), AdmissionPayment::query()] as $rows) {
+            foreach ($rows->whereBetween('created_at', [$from, $to])->groupBy('method')->selectRaw('method, sum(amount) as s')->pluck('s', 'method') as $way => $sum) {
+                $sums[$way] = ($sums[$way] ?? 0) + (int) $sum;
+            }
+        }
+
+        return $sums;
+    }
+
     /** The day: money in by way, what is due, open drawers. */
     public function today(string $day): array
     {
-        $in = Payment::whereDate('created_at', $day)->groupBy('method')->selectRaw('method, sum(amount) as s')->pluck('s', 'method')->map(fn ($v) => (int) $v);
-        foreach (AdmissionPayment::whereDate('created_at', $day)->groupBy('method')->selectRaw('method, sum(amount) as s')->pluck('s', 'method') as $way => $sum) {
-            $in[$way] = ($in[$way] ?? 0) + (int) $sum;
-        }
+        $in = self::taken(CarbonImmutable::parse($day)->startOfDay(), CarbonImmutable::parse($day)->endOfDay());
 
         return ['day' => $day, 'in' => $in, 'sum' => $in->sum(), 'billed' => (int) Bill::where('day', $day)->where('practice', false)->sum('net'), 'bills' => Bill::where('day', $day)->where('practice', false)->where('state', '!=', 'cancelled')->count(), 'due' => Ledger::balance('1100'), 'companies' => Ledger::balance('1110'),
             'have' => collect(Ledger::METHODS)->map(fn ($code) => Ledger::balance($code)), 'shifts' => Shift::with(['counter', 'member'])->where('day', $day)->orderBy('id')->get()->map(fn (Shift $s) => ['id' => $s->id, 'counter' => $s->counter->letter, 'by' => $s->member->name, 'from' => $s->opened_at->toIso8601String(), 'to' => $s->closed_at?->toIso8601String(), 'expected' => $s->expected, 'counted' => $s->counted, 'reason' => $s->reason])];

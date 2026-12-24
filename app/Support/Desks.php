@@ -13,10 +13,12 @@ final class Desks
 {
     /** key => [name, name in English, any of these rights, needs: lab, clinic, any of both, or null] */
     private const ALL = [
+        'owner' => ['আজ', 'Today', ['overview'], null],
         'reception' => ['রিসেপশন', 'Reception', ['bill.create'], null],
         'samples' => ['নমুনা', 'Samples', ['sample.take', 'sample.receive'], 'lab'],
         'lab' => ['ল্যাব', 'Laboratory', ['result.write'], 'lab'],
         'sign' => ['যাচাই ও সই', 'Verify & sign', ['report.approve'], 'lab'],
+        'quality' => ['মান', 'Quality', ['qc.manage'], 'lab'],
         'imaging' => ['ইমেজিং', 'Imaging', ['imaging.view', 'imaging.own'], 'lab'],
         'delivery' => ['ডেলিভারি', 'Delivery', ['deliver'], 'lab'],
         'serials' => ['সিরিয়াল', 'Serials', ['serial'], null],
@@ -32,6 +34,10 @@ final class Desks
     {
         $desks = [];
         foreach (self::ALL as $key => [$name, $en, $rights, $needs]) {
+            // An owner finds the signs of quality on the first desk.
+            if ($key === 'quality' && $member->may('overview')) {
+                continue;
+            }
             if (($needs === null || self::has($org, $needs)) && array_filter($rights, fn ($r) => $member->may($r))) {
                 $desks[] = ['key' => $key, 'name' => $name, 'name_en' => $en];
             }

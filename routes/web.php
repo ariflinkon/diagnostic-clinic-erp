@@ -6,6 +6,7 @@ use App\Http\Controllers\LabController;
 use App\Http\Controllers\LawController;
 use App\Http\Controllers\MoneyController;
 use App\Http\Controllers\OpenController;
+use App\Http\Controllers\OverviewController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ReceptionController;
 use App\Http\Controllers\ReportController;
@@ -224,6 +225,15 @@ Route::middleware('work')->group(function () {
             Route::post('suppliers/{supplier}/pay', [StockController::class, 'pay']);
         });
         Route::get('stock/contracts', [StockController::class, 'contracts'])->middleware('work:profit.view');
+
+        // the page of the owner
+        Route::prefix('overview')->group(function () {
+            Route::get('today', [OverviewController::class, 'today'])->middleware('work:overview');
+            Route::get('words', [OverviewController::class, 'words'])->middleware('work:overview');
+            Route::get('times', [OverviewController::class, 'times'])->middleware('work:overview|qc.manage');
+            Route::get('quality', [OverviewController::class, 'quality'])->middleware('work:overview|qc.manage');
+            Route::get('income', [OverviewController::class, 'income'])->middleware('work:profit.view');
+        });
 
         // money
         Route::prefix('money')->group(function () {
