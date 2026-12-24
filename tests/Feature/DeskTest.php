@@ -43,18 +43,6 @@ class DeskTest extends TestCase
         $this->owner = Tenant::member();
     }
 
-    private function at(Member $member, bool $paired = true): static
-    {
-        $this->flushSession();
-        $this->withCredentials()->actingAs(User::findOrFail($member->user_id));
-        if ($paired) {
-            Tenant::run(Org::findOrFail($member->org_id), fn () => Counter::firstOrFail()->update(['device_hash' => hash('sha256', 'key'.$member->org_id)]));
-            $this->withCookie('counter', 'key'.$member->org_id);
-        }
-
-        return $this;
-    }
-
     private function order_(array $codes, array $more = []): array
     {
         return $more + ['uuid' => (string) Str::uuid(), 'patient' => ['name' => 'রহিমা বেগম', 'phone' => '০১৭১২৩৪৫৬৭৮', 'age' => '৩৪', 'sex' => 'female', 'new_for_sure' => true], 'items' => array_map(fn ($c) => ['type' => 'test', 'id' => $this->oneTest($c)->id], $codes)];

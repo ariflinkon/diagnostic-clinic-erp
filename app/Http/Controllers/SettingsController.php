@@ -235,8 +235,14 @@ class SettingsController extends Controller
             'formula' => 'nullable|string|max:200', 'heading' => 'nullable|string|max:80', 'sort' => 'nullable|integer|min:0|max:500']);
         if (filled($data['formula'] ?? null) && ! str_starts_with($data['formula'], 'fn:')) {
             $data['formula'] = Digits::en($data['formula']);
-            Expression::check($data['formula']);
+            try {
+                $codes = Expression::check($data['formula']);
+            } catch (\InvalidArgumentException) {
+                throw new Refused('সূত্রটি পড়া গেল না। ঘরের কোড বন্ধনীতে লিখুন, যেমন [TC] - [HDL] - [TG] / 5।', 'FORMULA', ['field' => 'formula']);
+            }
+            ($lost = array_diff($codes, TestField::pluck('code')->all())) === [] || throw new Refused('এই কোডের কোনো ঘর নেই: '.implode(', ', $lost), 'FORMULA', ['field' => 'formula']);
         }
+        str_starts_with($data['formula'] ?? '', 'fn:') && ! in_array($data['formula'], TestField::where('formula', 'like', 'fn:%')->pluck('formula')->all(), true) && throw new Refused('এই নামের তৈরি সূত্র নেই।', 'FORMULA', ['field' => 'formula']);
         $row = $id === null ? new TestField(['test_id' => $test->id]) : TestField::where('test_id', $test->id)->findOrFail($id);
         if ($row->exists && $row->unit !== ($data['unit'] ?? null) && Result::where('field_id', $row->id)->exists()) {
             throw new Refused('এই ঘরে ফল লেখা হয়ে গেছে, তাই একক বদলানো যায় না। নতুন এককের জন্য নতুন ঘর বানান।', 'UNIT_USED');

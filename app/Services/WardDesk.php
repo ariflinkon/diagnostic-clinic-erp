@@ -282,6 +282,9 @@ final class WardDesk
             return;
         }
         $until = ($until ?? CarbonImmutable::now())->startOfDay();
+        // Somebody who came and leaves on one day still had the bed. Known as soon as the doctor signs, so the desk asks for all of it at once.
+        $first = CarbonImmutable::parse($a->admitted_at)->startOfDay()->addDay();
+        $a->discharge_by !== null && $until->lt($first) && $until = $first;
         $stays = Stay::with('bed')->where('admission_id', $a->id)->orderBy('from_at')->orderBy('id')->get();
         $free = $a->package?->bed_days ?? 0;
         for ($night = CarbonImmutable::parse($a->admitted_at)->startOfDay(), $n = 1; $night->lt($until); $night = $night->addDay(), $n++) {
@@ -340,8 +343,6 @@ final class WardDesk
             $to = Flow::must('admission', $a->state, 'settled');
             $a->discharge_by === null && throw new Refused('আগে ডাক্তার ছাড়পত্রে সই করবেন।', 'NOT_SIGNED');
             $this->nights($a);
-            // Somebody who came and left on one day still had the bed.
-            Charge::where('admission_id', $a->id)->where('kind', 'bed')->exists() || $this->nights($a, CarbonImmutable::parse($a->admitted_at)->addDay());
             $sum = $this->sums($a);
             if ($sum['due'] > 0 && (blank($why) || ! Tenant::member()->may('bill.approve'))) {
                 throw new Refused('এখনো '.Digits::bn((string) intdiv($sum['due'] + 99, 100)).' টাকা বাকি। টাকা নিন, না হলে মালিক কারণ লিখে বাকি রাখবেন।', 'DUE', ['due' => $sum['due']]);

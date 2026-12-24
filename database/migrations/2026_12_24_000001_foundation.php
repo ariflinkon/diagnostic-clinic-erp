@@ -146,8 +146,20 @@ return new class extends Migration
             $t->string('dept', 20)->nullable();
             $t->string('party_type', 16)->nullable();
             $t->unsignedBigInteger('party_id')->nullable();
-            $t->index(['org_id', 'account_id']);
+            $t->index(['org_id', 'account_id', 'party_type', 'party_id', 'debit', 'credit'], 'entry_lines_party_sums');
             $t->index(['org_id', 'party_type', 'party_id']);
+        });
+        // Sums of the lines by account and day, written in the same moment as the lines, so a balance never has to read years of entries.
+        Schema::create('account_days', function (Blueprint $t) {
+            $t->id();
+            $t->foreignId('org_id')->constrained();
+            $t->foreignId('account_id')->constrained();
+            $t->date('day');
+            $t->unsignedBigInteger('branch_id')->default(0);
+            $t->bigInteger('debit')->default(0);
+            $t->bigInteger('credit')->default(0);
+            $t->timestamps();
+            $t->unique(['org_id', 'account_id', 'day', 'branch_id']);
         });
         $this->tenant('month_locks', function (Blueprint $t) {
             $t->char('month', 7);

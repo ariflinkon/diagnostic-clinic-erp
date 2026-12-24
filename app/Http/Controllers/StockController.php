@@ -13,6 +13,7 @@ use App\Models\Purchase;
 use App\Models\StockCount;
 use App\Models\Supplier;
 use App\Models\Waste;
+use App\Services\Books;
 use App\Services\Ledger;
 use App\Services\StockDesk;
 use App\Services\Worth;
@@ -73,7 +74,7 @@ class StockController extends Controller
         }
 
         return response()->json(['rows' => Purchase::with('supplier')->latest('id')->limit(100)->get()->map(fn ($p) => ['id' => $p->id, 'day' => $p->day->format('Y-m-d'), 'supplier' => $p->supplier->name, 'invoice' => $p->invoice, 'total' => $p->total]),
-            'owed' => Supplier::orderBy('name')->get()->map(fn ($s) => ['id' => $s->id, 'name' => $s->name, 'due' => -Ledger::balance('2000', party: ['suppliers', $s->id])])->filter(fn ($s) => $s['due'] !== 0)->values(),
+            'owed' => collect(app(Books::class)->owed(['2000']))->sortBy('name')->map(fn ($s) => ['id' => $s['id'], 'name' => $s['name'], 'due' => $s['amount']])->values(),
             'prices' => collect($prices)->map(fn ($p) => ['name' => $p['name'], 'unit' => $p['unit'], 'from' => collect($p['from'])->sortBy('each')->values()])->filter(fn ($p) => $p['from']->count() > 1)->values()]);
     }
 

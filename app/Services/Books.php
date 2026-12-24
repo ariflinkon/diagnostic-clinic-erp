@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Domain\Money;
 use App\Exceptions\Refused;
 use App\Models\Account;
+use App\Models\AccountDay;
 use App\Models\AdmissionPayment;
 use App\Models\Attendance;
 use App\Models\Bill;
@@ -123,7 +124,7 @@ final class Books
     /** @return Collection<int, object{code: string, name: string, type: string, debit: int, credit: int}> */
     public function trial(string $until, ?string $from = null, ?int $branch = null): Collection
     {
-        $sums = EntryLine::join('entries', 'entries.id', '=', 'entry_lines.entry_id')->where('entries.day', '<=', $until)->when($from, fn ($q) => $q->where('entries.day', '>=', $from))->when($branch, fn ($q) => $q->where('entries.branch_id', $branch))
+        $sums = AccountDay::where('day', '<=', $until)->when($from, fn ($q) => $q->where('day', '>=', $from))->when($branch, fn ($q) => $q->where('branch_id', $branch))
             ->groupBy('account_id')->select('account_id', DB::raw('sum(debit) - sum(credit) as net'))->pluck('net', 'account_id');
 
         return Account::orderBy('code')->get()->map(fn (Account $a) => (object) ['code' => $a->code, 'name' => $a->name, 'type' => $a->type, 'debit' => max(0, (int) ($sums[$a->id] ?? 0)), 'credit' => max(0, -(int) ($sums[$a->id] ?? 0))])->filter(fn ($a) => $a->debit || $a->credit)->values();
@@ -158,11 +159,14 @@ final class Books
     }
 
     /** Whom the centre owes. @return list<array{type: string, id: int, name: string, amount: int}> */
-    public function owed(): array
+    public function owed(array $only = ['2000', '2100', '2200', '2400']): array
     {
         $out = [];
         foreach (['2000' => 'suppliers', '2100' => 'members', '2200' => 'referrers', '2400' => 'outside_labs'] as $code => $type) {
-            $sums = EntryLine::join('accounts', 'accounts.id', '=', 'entry_lines.account_id')->where('accounts.code', $code)->where('party_type', $type)->groupBy('party_id')->select('party_id', DB::raw('sum(credit) - sum(debit) as net'))->pluck('net', 'party_id')->filter(fn ($n) => (int) $n !== 0);
+            if (! in_array((string) $code, $only, true)) {
+                continue;
+            }
+            $sums = EntryLine::where('account_id', Account::where('code', $code)->value('id'))->where('party_type', $type)->groupBy('party_id')->select('party_id', DB::raw('sum(credit) - sum(debit) as net'))->pluck('net', 'party_id')->filter(fn ($n) => (int) $n !== 0);
             $names = DB::table($type)->where('org_id', Tenant::id())->whereIn('id', $sums->keys())->pluck('name', 'id');
             foreach ($sums as $id => $net) {
                 $out[] = ['type' => $type, 'id' => $id, 'name' => $names[$id] ?? '', 'amount' => (int) $net];

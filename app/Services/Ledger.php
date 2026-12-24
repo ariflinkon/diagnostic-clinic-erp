@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\Refused;
 use App\Models\Account;
+use App\Models\AccountDay;
 use App\Models\Entry;
 use App\Models\EntryLine;
 use App\Models\MonthLock;
@@ -63,6 +64,14 @@ final class Ledger
             EntryLine::create(['entry_id' => $entry->id, 'account_id' => $accounts[$line[0]] ?? throw new LogicException("Unknown account {$line[0]}."), 'debit' => max(0, $line[1]), 'credit' => max(0, -$line[1]),
                 'dept' => $line[2]['dept'] ?? null, 'party_type' => $line[2]['party'][0] ?? null, 'party_id' => $line[2]['party'][1] ?? null]);
         }
+        $days = [];
+        foreach ($lines as $line) {
+            $id = $accounts[$line[0]];
+            $days[$id] ??= ['org_id' => Tenant::id(), 'account_id' => $id, 'day' => $day, 'branch_id' => $branch ?? 0, 'debit' => 0, 'credit' => 0, 'created_at' => now(), 'updated_at' => now()];
+            $days[$id]['debit'] += max(0, $line[1]);
+            $days[$id]['credit'] += max(0, -$line[1]);
+        }
+        DB::table('account_days')->upsert(array_values($days), ['org_id', 'account_id', 'day', 'branch_id'], ['debit' => DB::raw('debit + values(debit)'), 'credit' => DB::raw('credit + values(credit)'), 'updated_at']);
 
         return $entry;
     }
@@ -78,17 +87,22 @@ final class Ledger
     /** Debit minus credit of an account. */
     public static function balance(string $code, ?string $until = null, ?array $party = null, ?string $from = null): int
     {
-        return (int) EntryLine::join('entries', 'entries.id', '=', 'entry_lines.entry_id')->join('accounts', 'accounts.id', '=', 'entry_lines.account_id')->where('accounts.code', $code)
-            ->when($until, fn ($q) => $q->where('entries.day', '<=', $until))->when($from, fn ($q) => $q->where('entries.day', '>=', $from))
-            ->when($party, fn ($q) => $q->where('party_type', $party[0])->where('party_id', $party[1]))->sum(DB::raw('debit - credit'));
+        $account = Account::where('code', $code)->value('id');
+        if ($party === null) {
+            return (int) AccountDay::where('account_id', $account)->when($until, fn ($q) => $q->where('day', '<=', $until))->when($from, fn ($q) => $q->where('day', '>=', $from))->sum(DB::raw('debit - credit'));
+        }
+
+        return (int) EntryLine::where('account_id', $account)->where('party_type', $party[0])->where('party_id', $party[1])
+            ->when($until || $from, fn ($q) => $q->whereHas('entry', fn ($q) => $q->when($until, fn ($q) => $q->where('day', '<=', $until))->when($from, fn ($q) => $q->where('day', '>=', $from))))->sum(DB::raw('debit - credit'));
     }
 
-    /** @return ?int the number of the first entry that does not fit the chain, or null when all is well */
-    public static function broken(): ?int
+    /** @return ?int the number of the first entry that does not fit the chain, 0 when the sums by day do not fit the lines, or null when all is well */
+    public static function broken(?int $last = null): ?int
     {
-        $before = '';
-        $next = 1;
-        foreach (Entry::with('lines.account')->orderBy('no')->lazy(500) as $entry) {
+        // A page only has time for the newest entries of a big centre; a restored backup is proved from the first one on.
+        $next = $last === null ? 1 : max(1, (int) Entry::max('no') - $last + 1);
+        $before = $next === 1 ? '' : (string) Entry::where('no', $next - 1)->value('hash');
+        foreach (Entry::with('lines.account')->where('no', '>=', $next)->orderBy('no')->lazy(500) as $entry) {
             $lines = $entry->lines->sortBy('id')->map(fn ($l) => [$l->account->code, $l->debit - $l->credit])->values()->all();
             if ($entry->no !== $next++ || $entry->hash !== self::hash($before, $entry->no, $entry->day->format('Y-m-d'), $entry->kind, $lines) || array_sum(array_column($lines, 1)) !== 0) {
                 return $entry->no;
@@ -96,7 +110,16 @@ final class Ledger
             $before = $entry->hash;
         }
 
-        return null;
+        return self::sumsFit($last === null ? null : now()->subDays(40)->format('Y-m-d')) ? null : 0;
+    }
+
+    /** The quick sums by day say the same as the lines they were made of. */
+    public static function sumsFit(?string $from = null): bool
+    {
+        $lines = EntryLine::join('entries', 'entries.id', '=', 'entry_lines.entry_id')->when($from, fn ($q) => $q->where('entries.org_id', Tenant::id())->where('entries.day', '>=', $from))->groupBy('account_id', 'entries.day', 'k')->selectRaw('account_id, entries.day, coalesce(entries.branch_id, 0) as k, sum(debit) as d, sum(credit) as c')->toBase()->get()->mapWithKeys(fn ($r) => ["$r->account_id|$r->day|$r->k" => "$r->d|$r->c"]);
+        $days = DB::table('account_days')->where('org_id', Tenant::id())->when($from, fn ($q) => $q->where('day', '>=', $from))->get()->mapWithKeys(fn ($r) => ["$r->account_id|$r->day|$r->branch_id" => "$r->debit|$r->credit"]);
+
+        return $lines->sortKeys()->all() === $days->sortKeys()->all();
     }
 
     private static function hash(string $before, int $no, string $day, string $kind, array $lines): string

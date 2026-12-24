@@ -48,8 +48,9 @@ class ReceptionController extends Controller
     /** How much longer than written the laboratory needs now: work that waits against a usual day. */
     private function busy(): float
     {
-        $late = Order::whereIn('state', ['received', 'entered', 'verified'])->where('promised_at', '<', now())->count();
-        $open = Order::whereIn('state', ['received', 'entered', 'verified'])->count();
+        $rows = Order::whereIn('state', ['received', 'entered', 'verified'])->where('created_at', '>=', now()->subDays(14));
+        $open = (clone $rows)->count();
+        $late = $open >= 20 ? $rows->where('promised_at', '<', now())->count() : 0;
 
         return Tenant::org()->setting('busy_factor') && $open >= 20 ? round(1 + min(1, $late / $open), 2) : 1;
     }
@@ -226,7 +227,9 @@ class ReceptionController extends Controller
         if (mb_strlen($q) < 2) {
             return response()->json([]);
         }
-        $bills = preg_match('/^([A-Za-z]{1,2})-?(\d{1,6})$/', $q, $m) ? Bill::where('no', strtoupper($m[1]).'-'.str_pad($m[2], 6, '0', STR_PAD_LEFT)) : (preg_match('/^\d{11}$/', $q) && ($s = Sample::where('barcode', $q)->first()) ? Bill::whereKey($s->bill_id)
+        // P- is the code of a patient, unless a counter carries that letter.
+        $no = preg_match('/^([A-Za-z]{1,2})-?(\d{1,7})$/', $q, $m) ? strtoupper($m[1]).'-'.str_pad($m[2], 6, '0', STR_PAD_LEFT) : null;
+        $bills = $no !== null && (strtoupper($m[1]) !== 'P' || Bill::where('no', $no)->exists()) ? Bill::where('no', $no) : (preg_match('/^\d{11}$/', $q) && ($s = Sample::where('barcode', $q)->first()) ? Bill::whereKey($s->bill_id)
             : Bill::whereIn('patient_id', Search::patients($q)->pluck('id')));
 
         return response()->json($bills->with(['patient', 'orders.test', 'orders.sample'])->orderByDesc('id')->limit(8)->get()->map(fn (Bill $b) => ['id' => $b->id, 'no' => $b->no, 'patient' => $b->patient->brief(), 'due' => $b->due(), 'day' => $b->day->format('Y-m-d'), 'promised_at' => $b->promised_at?->toIso8601String(),

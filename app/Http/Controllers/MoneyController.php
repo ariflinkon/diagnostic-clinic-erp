@@ -139,7 +139,7 @@ class MoneyController extends Controller
         [$from, $to] = $this->days($request);
         $branch = $request->integer('branch') ?: null;
 
-        return response()->json(['from' => $from, 'to' => $to, 'profit' => $this->books->profit($from, $to, $branch), 'sheet' => $this->books->sheet($to), 'trial' => $this->books->trial($to), 'broken' => $request->boolean('check') ? Ledger::broken() : null, 'checked' => $request->boolean('check'), 'entries' => Entry::count(), 'branches' => Branch::orderBy('id')->get(['id', 'name']), 'locked' => MonthLock::orderByDesc('month')->limit(24)->pluck('month')]);
+        return response()->json(['from' => $from, 'to' => $to, 'profit' => $this->books->profit($from, $to, $branch), 'sheet' => $this->books->sheet($to), 'trial' => $this->books->trial($to), 'broken' => $request->boolean('check') ? Ledger::broken(20000) : null, 'checked' => $request->boolean('check'), 'entries' => (int) Entry::max('no'), 'branches' => Branch::orderBy('id')->get(['id', 'name']), 'locked' => MonthLock::orderByDesc('month')->limit(24)->pluck('month')]);
     }
 
     public function entries(Request $request): JsonResponse

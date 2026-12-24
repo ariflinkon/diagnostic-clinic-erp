@@ -98,6 +98,7 @@ return new class extends Migration
             $t->dateTime('consent_at')->nullable();
             $t->unique(['org_id', 'code']);
             $t->index(['org_id', 'phone_hash']);
+            $t->index(['org_id', 'is_known']);
         });
         // Search without readable names: keyed hashes of the beginnings of words and of a phone number.
         Schema::create('patient_tokens', function (Blueprint $t) {
@@ -153,7 +154,7 @@ return new class extends Migration
             $t->unique(['org_id', 'uuid']);
             $t->unique(['org_id', 'counter_id', 'seq']);
             $t->unique(['org_id', 'no']);
-            $t->index(['org_id', 'day']);
+            $t->index(['org_id', 'day', 'patient_id', 'state', 'practice']);
             $t->index(['org_id', 'patient_id']);
         });
         $this->tenant('bill_lines', function (Blueprint $t) {
@@ -179,6 +180,7 @@ return new class extends Migration
             $t->foreignId('entry_id')->constrained();
             $t->unique(['org_id', 'uuid']);
             $t->index(['org_id', 'bill_id']);
+            $t->index(['org_id', 'created_at']);
         });
         // Asked for by the desk, decided by the owner.
         $this->tenant('requests', function (Blueprint $t) {
@@ -248,7 +250,8 @@ return new class extends Migration
             $t->string('shelf', 60)->nullable();
             $t->date('keep_until')->nullable();
             $t->unique(['org_id', 'barcode']);
-            $t->index(['org_id', 'state']);
+            $t->index(['org_id', 'state', 'created_at']);
+            $t->index(['org_id', 'taken_at']);
             $t->index(['org_id', 'bill_id']);
         });
         $this->tenant('orders', function (Blueprint $t) {
@@ -271,7 +274,8 @@ return new class extends Migration
             $t->foreignId('approved_by')->nullable()->constrained('members');
             $t->dateTime('approved_at')->nullable();
             $t->dateTime('delivered_at')->nullable();
-            $t->index(['org_id', 'state']);
+            $t->index(['org_id', 'state', 'created_at']);
+            $t->index(['org_id', 'approved_at']);
             $t->index(['org_id', 'bill_id']);
             $t->index(['org_id', 'patient_id', 'test_id']);
         });
@@ -389,7 +393,8 @@ return new class extends Migration
             $t->unsignedInteger('printed')->default(0);
             $t->unique(['org_id', 'no', 'version']);
             $t->index(['org_id', 'order_id']);
-            $t->index(['org_id', 'state']);
+            $t->index(['org_id', 'state', 'approved_at']);
+            $t->index(['org_id', 'approved_at']);
         });
         $this->tenant('deliveries', function (Blueprint $t) {
             $t->foreignId('report_id')->constrained();

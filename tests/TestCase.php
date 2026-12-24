@@ -47,6 +47,19 @@ abstract class TestCase extends BaseTestCase
         }
     }
 
+    /** A person at the paired computer of the first counter, as the browser sees it. */
+    protected function at(Member $member, bool $paired = true): static
+    {
+        $this->flushSession();
+        $this->withCredentials()->actingAs(User::findOrFail($member->user_id));
+        if ($paired) {
+            Tenant::run(Org::findOrFail($member->org_id), fn () => Counter::firstOrFail()->update(['device_hash' => hash('sha256', 'key'.$member->org_id)]));
+            $this->withCookie('counter', 'key'.$member->org_id);
+        }
+
+        return $this;
+    }
+
     /** What the licence of the largest package says. */
     protected const ALL_ON = ['chamber' => true, 'lab' => true, 'clinic' => true, 'bills_month' => 20000, 'max_branches' => 5, 'machines' => true, 'auto_messages' => true, 'reading_ai' => false];
 

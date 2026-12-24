@@ -4,12 +4,11 @@ namespace App\Services;
 
 use App\Domain\Money;
 use App\Domain\Profit;
-use App\Models\Earning;
 use App\Models\Order;
-use App\Models\OutsideJob;
-use App\Models\ReferralFee;
-use App\Models\StockMove;
+use App\Models\Test;
+use App\Support\Tenant;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /** What a single test brought in and what it cost. */
 final class Worth
@@ -46,29 +45,42 @@ final class Worth
     /** Profit of each test over some days. @return Collection<int, array<string, mixed>> */
     public static function tests(string $from, string $to, ?int $branch = null): Collection
     {
+        // A year can hold hundreds of thousands of orders, so the database adds up; only the shares of a panel are worked out here.
+        $orders = fn () => Order::query()->join('bills as b', 'b.id', 'orders.bill_id')->where('b.org_id', Tenant::id())->where('b.practice', false)->whereBetween('b.day', [$from, $to])->when($branch, fn ($q) => $q->where('b.branch_id', $branch));
         $sums = [];
-        Order::with(['line', 'test'])->where('state', '!=', 'cancelled')->whereHas('bill', fn ($q) => $q->where('practice', false)->whereBetween('day', [$from, $to])->when($branch, fn ($q) => $q->where('branch_id', $branch)))
-            ->chunkById(500, function ($orders) use (&$sums) {
-                $ids = $orders->pluck('id');
-                $stock = StockMove::where('ref_type', 'orders')->whereIn('ref_id', $ids)->groupBy('ref_id')->selectRaw('ref_id, sum(cost) as c')->pluck('c', 'ref_id');
-                $reader = Earning::where('kind', 'reading')->where('ref_type', 'orders')->whereIn('ref_id', $ids)->selectRaw('ref_id, gross - centre as c')->pluck('c', 'ref_id');
-                $outside = OutsideJob::whereIn('order_id', $ids)->pluck('cost', 'order_id');
-                $referral = ReferralFee::whereIn('order_id', $ids)->pluck('amount', 'order_id');
-                foreach ($orders as $o) {
-                    $share = self::share($o);
-                    $done = ! in_array($o->state, ['billed'], true);
-                    $costs = ['discount' => $share['discount'], 'reagent' => (int) ($stock[$o->id] ?? 0), 'consumables' => $done ? (int) $o->test->consumables : 0, 'reader' => (int) ($reader[$o->id] ?? 0), 'outsource' => (int) ($outside[$o->id] ?? 0), 'referral' => (int) ($referral[$o->id] ?? 0)];
-                    $row = &$sums[$o->test_id];
-                    $row ??= ['id' => $o->test_id, 'code' => $o->test->code, 'name' => $o->test->name, 'dept' => $o->test->dept, 'count' => 0, 'price' => 0, 'profit' => 0] + array_fill_keys(array_keys($costs), 0);
-                    $row['count']++;
-                    $row['price'] += $share['price'];
-                    $row['profit'] += Profit::ofTest($share['price'], $costs);
-                    foreach ($costs as $k => $c) {
-                        $row[$k] += $c;
-                    }
-                    unset($row);
+        $counts = $orders()->where('orders.state', '!=', 'cancelled')->groupBy('orders.test_id')->selectRaw("orders.test_id, count(*) as n, sum(orders.state != 'billed') as done")->toBase()->get();
+        $tests = Test::whereIn('id', $counts->pluck('test_id'))->get()->keyBy('id');
+        foreach ($counts as $c) {
+            $test = $tests[$c->test_id];
+            $sums[$test->id] = ['id' => $test->id, 'code' => $test->code, 'name' => $test->name, 'dept' => $test->dept, 'count' => (int) $c->n, 'price' => 0, 'profit' => 0, 'discount' => 0, 'reagent' => 0, 'consumables' => (int) $c->done * (int) $test->consumables, 'reader' => 0, 'outsource' => 0, 'referral' => 0];
+        }
+        $lines = $orders()->join('bill_lines as l', 'l.id', 'orders.bill_line_id')->groupBy('l.id', 'l.price', 'l.discount')
+            ->selectRaw("l.price, l.discount, group_concat(orders.test_id, if(orders.state = 'cancelled', 'x', '') order by orders.id) as made_of")->toBase();
+        foreach (DB::query()->fromSub($lines, 'x')->groupBy('made_of', 'price', 'discount')->selectRaw('made_of, price, discount, count(*) as n')->get() as $line) {
+            $parts = explode(',', $line->made_of);
+            $weights = array_map(fn ($p) => count($parts) === 1 ? 1 : max(1, PriceList::of('test', (int) $p) ?? 1), $parts);
+            [$price, $off] = [Money::split((int) $line->price, $weights), Money::split((int) $line->discount, $weights)];
+            foreach ($parts as $i => $part) {
+                if (! str_ends_with($part, 'x')) {
+                    $sums[(int) $part]['price'] += $price[$i] * $line->n;
+                    $sums[(int) $part]['discount'] += $off[$i] * $line->n;
                 }
-            });
+            }
+        }
+        $costs = [
+            'reagent' => $orders()->join('stock_moves as c', fn ($j) => $j->on('c.ref_id', 'orders.id')->where('c.ref_type', 'orders'))->selectRaw('sum(c.cost) as c'),
+            'reader' => $orders()->join('earnings as c', fn ($j) => $j->on('c.ref_id', 'orders.id')->where('c.ref_type', 'orders')->where('c.kind', 'reading'))->selectRaw('sum(c.gross - c.centre) as c'),
+            'outsource' => $orders()->join('outside_jobs as c', 'c.order_id', 'orders.id')->selectRaw('sum(c.cost) as c'),
+            'referral' => $orders()->join('referral_fees as c', 'c.order_id', 'orders.id')->selectRaw('sum(c.amount) as c'),
+        ];
+        foreach ($costs as $name => $query) {
+            foreach ($query->addSelect('orders.test_id')->where('orders.state', '!=', 'cancelled')->groupBy('orders.test_id')->toBase()->pluck('c', 'test_id') as $id => $sum) {
+                $sums[$id][$name] = (int) $sum;
+            }
+        }
+        foreach ($sums as &$row) {
+            $row['profit'] = Profit::ofTest($row['price'], array_intersect_key($row, ['discount' => 0, 'reagent' => 0, 'consumables' => 0, 'reader' => 0, 'outsource' => 0, 'referral' => 0]));
+        }
 
         return collect($sums)->sortByDesc('profit')->values();
     }

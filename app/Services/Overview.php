@@ -18,6 +18,7 @@ use App\Support\Tenant;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /** What an owner asks in the evening: where does work stand still, how much came in, what needs a look. Everything is counted from the work itself. */
@@ -106,21 +107,37 @@ final class Overview
 
     private function orders(string $from, string $to): Builder
     {
-        return DB::table('orders')->join('bills', 'bills.id', '=', 'orders.bill_id')->leftJoin('samples', 'samples.id', '=', 'orders.sample_id')->where('orders.org_id', Tenant::id())->where('bills.practice', false)->where('orders.state', '!=', 'cancelled')->whereBetween('orders.approved_at', self::span($from, $to));
+        return DB::table('orders')->join('bills', 'bills.id', '=', 'orders.bill_id')->where('orders.org_id', Tenant::id())->where('bills.practice', false)->where('orders.state', '!=', 'cancelled')->whereBetween('orders.approved_at', self::span($from, $to));
     }
 
-    /** The minutes in the middle of a list: one night in the fridge does not move it. */
-    private function middle(Builder $rows, string $a, string $b): ?array
+    /**
+     * The minutes in the middle of a list: one night in the fridge does not move it. The database only counts how many took how long.
+     *
+     * @param  array<string, array{string, string}>  $spans
+     * @return array<string, ?array{minutes: int, slow: int, count: int}>
+     */
+    private function middles(Builder $rows, array $spans): array
     {
-        $rows = $rows->whereNotNull($a)->whereNotNull($b)->whereColumn($b, '>=', $a);
-        $n = (clone $rows)->count();
-        if ($n === 0) {
-            return null;
-        }
-        $minutes = "timestampdiff(minute, $a, $b)";
-        $at = fn (float $share) => (int) (clone $rows)->selectRaw("$minutes as m")->orderByRaw($minutes)->offset((int) floor(($n - 1) * $share))->limit(1)->value('m');
+        $out = [];
+        foreach ($spans as $key => [$a, $b]) {
+            // Above two days every ten minutes are one, so the list stays short.
+            $m = "timestampdiff(minute, $a, $b)";
+            $counts = (clone $rows)->when(str_contains($a.$b, 'samples.'), fn ($q) => $q->join('samples', 'samples.id', '=', 'orders.sample_id'))->whereNotNull($a)->whereNotNull($b)->whereColumn($b, '>=', $a)->groupBy('m')->orderBy('m')->selectRaw("if($m > 2880, $m div 10 * 10, $m) as m, count(*) as n")->pluck('n', 'm')->all();
+            $n = array_sum($counts);
+            $at = function (float $share) use ($counts, $n): int {
+                $left = (int) floor(($n - 1) * $share);
+                foreach ($counts as $minutes => $c) {
+                    if (($left -= $c) < 0) {
+                        return $minutes;
+                    }
+                }
 
-        return ['minutes' => $at(0.5), 'slow' => $at(0.9), 'count' => $n];
+                return 0;
+            };
+            $out[$key] = $n === 0 ? null : ['minutes' => $at(0.5), 'slow' => $at(0.9), 'count' => $n];
+        }
+
+        return $out;
     }
 
     /** Where reports wait, when the counter is full, and how often the promise was kept. @return array<string, mixed> */
@@ -132,8 +149,9 @@ final class Overview
         $hours = DB::table('bills')->where('org_id', Tenant::id())->where('practice', false)->where('state', '!=', 'cancelled')->whereBetween('day', [$from, $to])->groupBy('h')->selectRaw('hour(created_at) as h, count(*) as n')->pluck('n', 'h');
         $days = max(1, (int) CarbonImmutable::parse($from)->diffInDays(CarbonImmutable::parse($to)) + 1);
 
-        return ['count' => (int) $kept->n, 'kept' => (int) $kept->ok, 'whole' => $this->middle($this->orders($from, $to), 'bills.created_at', 'orders.approved_at'),
-            'stages' => collect(self::STAGES)->map(fn ($s) => $this->middle($this->orders($from, $to), ...$s))->all(), 'days' => $days,
+        $middles = $this->middles($this->orders($from, $to), ['whole' => ['bills.created_at', 'orders.approved_at']] + self::STAGES);
+
+        return ['count' => (int) $kept->n, 'kept' => (int) $kept->ok, 'whole' => $middles['whole'], 'stages' => array_diff_key($middles, ['whole' => 0]), 'days' => $days,
             'hours' => collect(range(0, 23))->map(fn ($h) => (int) ($hours[$h] ?? 0))->all(), 'tests' => $tests->map(fn ($t) => ['name' => $t->name, 'count' => (int) $t->n, 'late' => (int) $t->late, 'minutes' => (int) round((float) $t->m)])->all()];
     }
 
@@ -163,19 +181,30 @@ final class Overview
         $now = $this->slice($from, $to, $by);
         $old = $this->slice($year($from), $year($to), $by);
         $rows = $now->map(fn ($r, $k) => ['key' => (string) $k, 'name' => $r->name, 'count' => (int) $r->n, 'sum' => (int) $r->s, 'before' => (int) ($old[$k]->s ?? 0)])->sortByDesc('sum')->values();
-        $total = fn (string $a, string $b) => ['sum' => (int) $this->lines($a, $b)->sum(DB::raw('bill_lines.price - bill_lines.discount')) + $this->ward($a, $b), 'patients' => $this->people($a, $b)->count(), 'fresh' => $this->people($a, $b)->whereBetween('created_at', self::span($a, $b))->count()];
+        // Every way of cutting holds every line, so the whole is the sum of its parts; only "dept" has the ward in it already.
+        $total = fn (Collection $parts, string $a, string $b) => ['sum' => (int) $parts->sum('s') + ($by === 'dept' ? 0 : $this->ward($a, $b))] + $this->people($a, $b);
         $start = CarbonImmutable::parse($to)->startOfMonth()->subMonths(23);
-        $months = $this->lines($start->format('Y-m-d'), $to)->groupBy('m')->selectRaw("date_format(bills.day, '%Y-%m') as m, sum(bill_lines.price - bill_lines.discount) as s")->pluck('s', 'm');
+        $sums = fn (string $a, string $b) => $this->lines($a, $b)->groupBy('m')->selectRaw("date_format(bills.day, '%Y-%m') as m, sum(bill_lines.price - bill_lines.discount) as s")->pluck('s', 'm')->all();
+        // The months that are over hardly change: they are added up again every few hours, the last one every time.
+        $last = CarbonImmutable::parse($to)->startOfMonth();
+        $months = Cache::remember('income:'.Tenant::id().':'.$last->format('Y-m'), now()->addHours(6), fn () => $sums($start->format('Y-m-d'), $last->subDay()->format('Y-m-d'))) + $sums($last->format('Y-m-d'), $to);
         $ward = DB::table('charges')->where('org_id', Tenant::id())->whereBetween('day', [$start->format('Y-m-d'), $to])->groupBy('m')->selectRaw("date_format(day, '%Y-%m') as m, sum(amount) as s")->pluck('s', 'm');
 
-        return ['rows' => $rows->take(60)->all(), 'now' => $total($from, $to), 'before' => $total($year($from), $year($to)),
+        return ['rows' => $rows->take(60)->all(), 'now' => $total($now, $from, $to), 'before' => $total($old, $year($from), $year($to)),
             'months' => collect(range(12, 23))->map(fn ($i) => $start->addMonths($i))->map(fn ($m) => ['month' => $m->format('Y-m'), 'now' => (int) ($months[$m->format('Y-m')] ?? 0) + (int) ($ward[$m->format('Y-m')] ?? 0), 'before' => (int) ($months[$m->subYear()->format('Y-m')] ?? 0) + (int) ($ward[$m->subYear()->format('Y-m')] ?? 0)])->all()];
     }
 
-    /** Everybody who had a bill or a bed in these days. */
-    private function people(string $a, string $b): \Illuminate\Database\Eloquent\Builder
+    /**
+     * Everybody who had a bill or a bed in these days, and how many of them came for the first time.
+     *
+     * @return array{patients: int, fresh: int}
+     */
+    private function people(string $a, string $b): array
     {
-        return Patient::where(fn ($q) => $q->whereIn('id', Bill::where('practice', false)->where('state', '!=', 'cancelled')->whereBetween('day', [$a, $b])->select('patient_id'))->orWhereIn('id', Admission::whereBetween('admitted_at', self::span($a, $b))->select('patient_id')));
+        $came = Bill::where('practice', false)->where('state', '!=', 'cancelled')->whereBetween('day', [$a, $b])->select('patient_id')->union(Admission::whereBetween('admitted_at', self::span($a, $b))->select('patient_id'));
+
+        return ['patients' => DB::query()->fromSub($came, 'came')->count(),
+            'fresh' => DB::query()->fromSub($came, 'came')->join('patients', 'patients.id', '=', 'came.patient_id')->where('patients.org_id', Tenant::id())->whereBetween('patients.created_at', self::span($a, $b))->count()];
     }
 
     private function lines(string $from, string $to): Builder

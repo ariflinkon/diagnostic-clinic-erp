@@ -101,6 +101,19 @@ class MoneyTest extends TestCase
         $this->assertSame(1, Ledger::broken());
     }
 
+    public function test_the_sums_by_day_say_the_same_as_the_entries(): void
+    {
+        $this->org();
+        $this->bill(['cbc']);
+        $this->travel(1)->days();
+        $this->bill(['cre']);
+        $this->assertTrue(Ledger::sumsFit());
+        $this->assertNull(Ledger::broken(1));
+        $this->assertSame([75000, 40000, 35000], [Ledger::balance('1100'), Ledger::balance('1100', until: now()->subDay()->format('Y-m-d')), Ledger::balance('1100', from: now()->format('Y-m-d'))]);
+        DB::table('account_days')->limit(1)->update(['debit' => 7]);
+        $this->assertSame(0, Ledger::broken());
+    }
+
     public function test_barcodes_have_a_check_digit(): void
     {
         $this->assertSame('01', substr(Series::barcode('A', 1, 1), 0, 2));
