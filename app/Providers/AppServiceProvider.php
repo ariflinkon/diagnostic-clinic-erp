@@ -13,6 +13,8 @@ class AppServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        // What a function was called with, a name perhaps, never gets into a log.
+        ini_set('zend.exception_ignore_args', '1');
         Model::preventSilentlyDiscardingAttributes(! $this->app->isProduction());
         RateLimiter::for('open', fn (Request $request) => Limit::perMinute(40)->by($request->ip()));
         // The tool lives in a folder of the website, so addresses in messages and QR codes are always made from APP_URL.

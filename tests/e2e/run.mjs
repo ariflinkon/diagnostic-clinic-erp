@@ -142,7 +142,7 @@ let failed = 0;
 for (const [name, run] of Object.entries(tests).filter(([n]) => n.includes(only))) {
     wrong.length = 0;
     const start = Date.now();
-    try { await run(); assert.equal(wrong.length, 0, wrong.slice(0, 30).join('\n')); console.log(`ok    ${name} (${((Date.now() - start) / 1000).toFixed(1)} s)`); } catch (e) { failed++; console.log(`WRONG ${name}\n${e.message}`); for (const [i, p] of browser.contexts().flatMap((c) => c.pages()).entries()) await p.screenshot({ path: `${process.env.E2E_SHOTS ?? '/tmp'}/e2e-${i}.png` }).catch(() => {}); }
+    try { await run(); assert.equal(wrong.length, 0, wrong.slice(0, 30).join('\n')); console.log(`ok    ${name} (${((Date.now() - start) / 1000).toFixed(1)} s)`); } catch (e) { failed++; console.log(`WRONG ${name}\n${e.message}\n${(e.stack ?? "").split("\n").filter((l) => l.includes("run.mjs")).join("\n")}`); for (const [i, p] of browser.contexts().flatMap((c) => c.pages()).entries()) await p.screenshot({ path: `${process.env.E2E_SHOTS ?? '/tmp'}/e2e-${i}.png` }).catch(() => {}); }
     for (const c of browser.contexts()) await c.close();
 }
 await browser.close();

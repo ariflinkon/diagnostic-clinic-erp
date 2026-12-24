@@ -35,7 +35,12 @@ class Work
         Tenant::enter($org, $member);
         try {
             if ($request->session()->get('locked') && ! $request->routeIs('pin.*', 'logout')) {
-                return $request->expectsJson() ? response()->json(['message' => 'পর্দা ঢাকা। PIN দিন।', 'reason' => 'LOCKED'], 423) : ($request->isMethod('GET') ? $next($request) : abort(423));
+                // A page opens as the lock itself. Papers and answers stay shut, also when their address is typed.
+                if ($request->is('api/*') || $request->expectsJson() || ! $request->isMethod('GET')) {
+                    return response()->json(['message' => 'পর্দা ঢাকা। PIN দিন।', 'reason' => 'LOCKED'], 423);
+                }
+
+                return $next($request);
             }
             Hub::refresh($org);
             $org->last_used_at?->gt(now()->subMinutes(10)) || $org->forceFill(['last_used_at' => now()])->saveQuietly();

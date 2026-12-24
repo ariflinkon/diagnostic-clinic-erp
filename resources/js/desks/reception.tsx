@@ -39,7 +39,7 @@ export function Reception() {
     }, [b.corporate, b.night, net.net]);
     const all = list?.items ?? [];
     // What a doctor wrote comes here with the patient, and only the money is left to do.
-    useEffect(() => { const kept_ = sessionStorage.getItem('to-bill'); if (!kept_ || !all.length) return; sessionStorage.removeItem('to-bill'); const c = JSON.parse(kept_) as { patient: Person; tests: number[]; visit_id: number }; set({ patient: c.patient, visit: c.visit_id, text: c.tests.map((x) => all.find((i) => i.type === 'test' && i.id === x)?.code).filter(Boolean).join(' ') + ' ' }); }, [all.length]);
+    useEffect(() => { const safe = sessionStorage.getItem('to-bill'); if (!safe || !all.length) return; sessionStorage.removeItem('to-bill'); const c = JSON.parse(safe) as { patient: Person; tests: number[]; visit_id: number }; set({ patient: c.patient, visit: c.visit_id, text: c.tests.map((x) => all.find((i) => i.type === 'test' && i.id === x)?.code).filter(Boolean).join(' ') + ' ' }); }, [all.length]);
     const read_ = useMemo(() => read(b.text, all), [b.text, all]);
     const typed = /\S+$/.exec(b.text)?.[0] ?? '', wordOpen = typed && !b.text.endsWith(' ') && read_.open.includes(typed.toLowerCase());
     const offers = useMemo(() => (wordOpen ? suggest(typed, all) : []), [typed, wordOpen, all]);
@@ -72,9 +72,19 @@ export function Reception() {
         (fields[i + 1] ?? from).focus();
         if (fields[i + 1] instanceof HTMLInputElement) (fields[i + 1] as HTMLInputElement).select();
     };
-    const fresh = () => { setB(EMPTY); setDone(null); setAlike(null); setPaper(null); setMore(false); id.current = uuid(); setTimeout(() => line.current?.focus()); void bills.again(); };
+    // F2 while the bill before is still being kept: the new form opens as soon as that one is safe, with what was typed meanwhile.
+    const saving = useRef(false), early = useRef<string | null>(null);
+    useEffect(() => {
+        const hold = (e: KeyboardEvent) => { if (early.current === null || e.key.length > 1 || e.ctrlKey || e.altKey || e.metaKey) return; e.preventDefault(); e.stopPropagation(); early.current += e.key; };
+        addEventListener('keydown', hold, true);
+        return () => removeEventListener('keydown', hold, true);
+    }, []);
+    const fresh = (text = '') => { setB({ ...EMPTY, text }); setDone(null); setAlike(null); setPaper(null); setMore(false); id.current = uuid(); setTimeout(() => line.current?.focus()); void bills.again(); };
 
-    const save = (force = false) => run(async () => {
+    const save = (force = false) => run(async () => { saving.current = true; try { await write(force); early.current !== null && safe.current && fresh(early.current); } finally { saving.current = false; early.current = null; } });
+    const safe = useRef(false);
+    const write = async (force: boolean) => {
+        safe.current = false;
         const phone = read_.phone.startsWith('p') ? '' : read_.phone;
         if (!sum.lines.length) { line.current?.focus(); throw new Refusal(t('আগে টেস্টের কোড লিখুন, যেমন cbc cre।', 'Type the codes of the tests first, such as cbc cre.'), 'EMPTY', 422); }
         if (read_.open.length) { line.current?.focus(); throw new Refusal(t(`"${read_.open.join(' ')}" চেনা যায়নি। ঠিক করুন বা মুছুন।`, `"${read_.open.join(' ')}" is not known. Correct or remove it.`), 'WORD', 422); }
@@ -92,6 +102,7 @@ export function Reception() {
         try {
             if (!net.net) throw new Refusal('', 'OFFLINE', 0);
             const bill = await api<Bill>('bills', body);
+            safe.current = true;
             setDone(bill);
             if (work.counter) void keep('seq', String(work.counter.id), Math.max(+bill.no.split('-')[1], (await kept<number>('seq', String(work.counter.id))) ?? 0)).catch(() => {});
             setAlike(null);
@@ -107,12 +118,13 @@ export function Reception() {
             const seq = Math.max(work.counter.next_bill, ((await kept<number>('seq', String(work.counter.id))) ?? 0) + 1), now = new Date(), no = `${work.counter.letter}-${String(seq).padStart(6, '0')}`;
             await add(work.org.id, 'bills', { ...body, offline: { seq, at: now.toISOString() } }, `${no} · ${b.patient?.name ?? b.name} · ${money(sum.net)}`);
             await keep('seq', String(work.counter.id), seq);
+            safe.current = true;
             setPaper({ org: work.org.name, no, at: now, name: b.patient?.name ?? b.name, age: b.patient?.age ?? b.age, sex: b.patient?.sex ?? b.sex, code: b.patient?.code ?? '', lines: sum.lines.map((l) => ({ name: l.name, price: l.charged })), gross: sum.gross, discount: sum.discount, paid: cash + second, net: sum.net, promised: wait, prep, by: work.me.name, tubes: glass.map((g, i) => ({ barcode: barcode(work.counter!.letter, seq, i + 1), codes: g.codes, name: g.tube ? words.tubes[g.tube]?.name ?? g.tube : g.specimen ?? '' })) });
             tell(t('ইন্টারনেট নেই। বিল এই কম্পিউটারে রাখা আছে, সংযোগ এলে নিজেই যাবে।', 'No internet. The bill is kept here and goes by itself later.'));
         }
-    });
+    };
     useKeys({
-        F2: [t('নতুন বিল', 'New bill'), fresh], F8: [t('পুরো টাকা নগদে নিয়ে বিল শেষ', 'Full amount in cash'), () => set({ cash: taka(sum.net), way: 'cash', second: '' })], F9: [t('বিল শেষ করে রসিদ ছাপুন', 'Finish and print the receipt'), () => !done && !paper && save()],
+        F2: [t('নতুন বিল', 'New bill'), () => (saving.current ? (early.current ??= '') : fresh())], F8: [t('পুরো টাকা নগদে নিয়ে বিল শেষ', 'Full amount in cash'), () => set({ cash: taka(sum.net), way: 'cash', second: '' })], F9: [t('বিল শেষ করে রসিদ ছাপুন', 'Finish and print the receipt'), () => !done && !paper && save()],
         F10: [t('লেবেল ছাপুন', 'Print the labels'), () => (done ? printPdf(`bills/${done.id}/labels`) : paper && window.print())], F6: [t('শিফট', 'Shift'), () => may('shift') && setDialog('shift')], F7: [t('লাইনের টোকেন', 'Tokens'), () => setDialog('queue')],
     });
     const f = (go?: () => void) => ({ 'data-f': true, onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => { if (e.key === 'Enter') { e.preventDefault(); go ? go() : next(e.currentTarget); } } });
@@ -194,7 +206,7 @@ export function Reception() {
             </section>
 
             <aside className="min-h-0 lg:overflow-y-auto" aria-label={t('চলমান বিল', 'The running bill')}>
-                {paper ? <Slip><h2 className="text-xl">{paper.no}</h2><p className="mb-3">{t('রাখা আছে, পাঠানো বাকি।', 'Kept, not sent yet.')}</p><button className="do mb-2 w-full" onClick={() => window.print()}><Icon name="printer" />{t('রসিদ ও লেবেল ছাপুন', 'Print receipt and labels')}</button><button className="can w-full" onClick={fresh}>{t('নতুন বিল', 'New bill')} <span className="key">F2</span></button></Slip>
+                {paper ? <Slip><h2 className="text-xl">{paper.no}</h2><p className="mb-3">{t('রাখা আছে, পাঠানো বাকি।', 'Kept, not sent yet.')}</p><button className="do mb-2 w-full" onClick={() => window.print()}><Icon name="printer" />{t('রসিদ ও লেবেল ছাপুন', 'Print receipt and labels')}</button><button className="can w-full" onClick={() => fresh()}>{t('নতুন বিল', 'New bill')} <span className="key">F2</span></button></Slip>
                     : done ? <Done bill={done} fresh={fresh} view={() => setView(done.id)} /> : (
                         <Slip>
                             <div className="flex items-baseline justify-between"><strong className="num text-l">{work.counter ? `${work.counter.letter}-…` : t('বিল', 'Bill')}</strong><span className="text-s text-soft">{practice ? t('অনুশীলন', 'Practice') : t('খসড়া', 'Draft')}{read_.urgent && <strong className="ml-2 text-ink">{t('জরুরি', 'Urgent')}</strong>}</span></div>
@@ -243,7 +255,7 @@ function Done({ bill, fresh, view }: { bill: Bill; fresh: () => void; view: () =
             <div className="flex items-center gap-2"><Icon name="check" plain /><h2 className="num text-xl">{bill.no}</h2></div><p className="mb-1">{bill.patient.name}, {bill.patient.age}</p>
             <div className="num text-right text-big font-bold">{money(bill.net)}</div><p className="num mb-3 text-right">{bill.due > 0 ? <strong>{t('বাকি', 'Due')} {money(bill.due)}</strong> : t('পুরো টাকা নেওয়া হয়েছে', 'Paid in full')}</p>
             {bill.samples.length > 0 && <ul className="mb-3 border-t border-line pt-2">{bill.samples.map((s) => <li key={s.id} className="flex items-center gap-2 py-1"><Tube tube={s.tube} specimen={s.specimen} colours={words.tubes} /><span className="num flex-1">{s.barcode}</span><span className="text-s text-soft">{s.tube ? words.tubes[s.tube]?.name : words.specimens[s.specimen ?? '']}</span></li>)}</ul>}
-            <button autoFocus className="do mb-2 w-full" onClick={fresh}>{t('পরের রোগী', 'Next patient')} <span className="key border-on">F2</span></button>
+            <button autoFocus className="do mb-2 w-full" onClick={() => fresh()}>{t('পরের রোগী', 'Next patient')} <span className="key border-on">F2</span></button>
             <div className="grid grid-cols-2 gap-2">{bill.samples.length > 0 && <button className="can" onClick={() => printPdf(`bills/${bill.id}/labels`)}><Icon name="label" />{t('লেবেল', 'Labels')} <span className="key">F10</span></button>}<button className="can" onClick={() => printPdf(`bills/${bill.id}/receipt`)}><Icon name="printer" />{t('রসিদ', 'Receipt')}</button>
                 {bill.share && <a className="can" target="_blank" rel="noreferrer" href={`https://wa.me/${bill.share.phone}?text=${encodeURIComponent(bill.share.receipt)}`}><Icon name="whatsapp-logo" />WhatsApp</a>}<button className="can" onClick={view}>{t('পুরো বিল', 'Whole bill')}</button></div>
         </Slip>

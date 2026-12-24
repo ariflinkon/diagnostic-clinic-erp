@@ -2,6 +2,6 @@
 <html lang="{{ app()->getLocale() }}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta name="csrf-token" content="{{ csrf_token() }}">
 @php($brand = \App\Support\Brand::now())
 <title inertia>{{ $brand['name'] }}</title><link rel="icon" href="{{ $brand['pictures']['favicon'] ?? asset('mark.svg') }}"><link rel="manifest" href="{{ asset('manifest.json') }}">
-<script>try{var t=localStorage.getItem('theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch(e){}</script>
+<script nonce="{{ \Illuminate\Support\Facades\Vite::cspNonce() }}">try{var t=localStorage.getItem('theme');if(t&&t!=='auto')document.documentElement.dataset.theme=t}catch(e){}</script>
 @if($brand['fonts_css'])<link rel="stylesheet" href="{{ $brand['fonts_css'] }}">@endif
 @viteReactRefresh @vite(['resources/css/app.css', 'resources/js/app.tsx']) @inertiaHead</head><body>@inertia</body></html>
