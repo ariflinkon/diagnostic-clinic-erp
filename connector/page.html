@@ -1,0 +1,28 @@
+<!doctype html><html lang="bn"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>যন্ত্রের সংযোগকারী</title>
+<style>
+:root{color-scheme:light dark;--ink:#221a1d;--soft:#5d5257;--sheet:#fff;--ground:#f3f3f6;--line:#d8d3d6;--field:#7d7277;--wine:#6b1538;--on:#fff}
+@media(prefers-color-scheme:dark){:root{--ink:#f2ecee;--soft:#b9adb2;--sheet:#241c20;--ground:#181215;--line:#43373c;--field:#94868c;--wine:#e79ab4;--on:#221a1d}}
+*{box-sizing:border-box}body{margin:0;background:var(--ground);color:var(--ink);font:16px/1.6 "Nirmala UI",Vrinda,system-ui,sans-serif}
+main{max-width:560px;margin:0 auto;padding:32px 20px}h1{font-size:24px;margin:0 0 4px}p{margin:0 0 16px}.soft{color:var(--soft)}
+form{background:var(--sheet);border-top:4px solid var(--wine);padding:20px;margin-top:20px;display:grid;gap:14px}label{display:block;font-size:14px;color:var(--soft)}
+input,select{width:100%;min-height:44px;padding:8px 10px;font:inherit;color:var(--ink);background:var(--ground);border:1px solid var(--field)}
+button{min-height:48px;padding:0 20px;font:inherit;font-weight:700;color:var(--on);background:var(--wine);border:0;border-radius:2px}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--wine);outline-offset:2px}#say{font-weight:700;min-height:26px}[hidden]{display:none}
+</style>
+<main><h1>যন্ত্রের সংযোগকারী</h1><p class="soft">যন্ত্রের ফল শুনে ল্যাবের ডেস্কে পাঠায়। আর কিছু করে না, রোগীর কোনো তালিকা পড়তে পারে না।</p><p id="now"></p>
+<form id="f"><div class="pair"><label for="server">ঠিকানা (যন্ত্রের পাতায় লেখা আছে)</label><input id="server" autocomplete="off" placeholder="https://"></div>
+<div class="pair"><label for="code">একবারের কোড</label><input id="code" autocomplete="off" autocapitalize="characters" maxlength="12"></div>
+<div><label for="way">যন্ত্র কীভাবে যুক্ত</label><select id="way"><option value="listen">নেটওয়ার্ক: যন্ত্র এই কম্পিউটারে পাঠায়</option><option value="dial">নেটওয়ার্ক: এই কম্পিউটার যন্ত্রে যুক্ত হয়</option><option value="serial">তার (COM port)</option><option value="folder">ফোল্ডার: যন্ত্র ফাইল রাখে</option></select></div>
+<div><label for="address" id="what"></label><input id="address" autocomplete="off" list="ports"><datalist id="ports"></datalist></div>
+<div id="speed" hidden><label for="baud">Baud (যন্ত্রের সেটিংসে লেখা)</label><select id="baud"><option>1200<option>2400<option>4800<option selected>9600<option>19200<option>38400<option>57600<option>115200</select></div>
+<button id="go">চালু করুন</button><p id="say" role="status"></p></form></main>
+<script>
+const $=(i)=>document.getElementById(i),at=location.pathname;
+const what={listen:['Port নম্বর (যন্ত্রেও একই নম্বর দিন)','5100'],dial:['যন্ত্রের ঠিকানা ও port','192.168.0.20:5100'],serial:['COM port','COM3'],folder:['ফোল্ডার','C:\\Results']};
+const turn=()=>{const [a,b]=what[$('way').value];$('what').textContent=a;$('address').placeholder=b;$('speed').hidden=$('way').value!=='serial'};
+$('way').onchange=turn;
+const said={'give the code from the machines page':'যন্ত্রের পাতা থেকে কোড এনে দিন।','the address must begin with https://':'ঠিকানা https:// দিয়ে শুরু হবে।','write the port or the folder of the machine':'যন্ত্রের port বা ফোল্ডার লিখুন।'};
+async function state(){const s=await(await fetch(at+'/state')).json();$('ports').replaceChildren(...(s.ports||[]).map(p=>Object.assign(document.createElement('option'),{value:p})));if(s.paired){$('now').textContent=`"${s.machine}" যন্ত্রের সঙ্গে যুক্ত। ${s.running?'চলছে।':'এখন বন্ধ।'}${s.waiting?` ${s.waiting}টি ফল ইন্টারনেটের অপেক্ষায়।`:''} অন্য যন্ত্রে লাগাতে নতুন কোড দিন, নইলে কোড ফাঁকা রাখুন।`;$('server').value=s.server;$('way').value=s.way;$('address').value=s.address;$('baud').value=s.baud}turn()}
+$('f').onsubmit=async(e)=>{e.preventDefault();$('go').disabled=true;$('say').textContent='চালু হচ্ছে…';try{const r=await fetch(at+'/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({server:$('server').value,code:$('code').value.trim().toUpperCase(),way:$('way').value,address:$('address').value,baud:+$('baud').value})}),d=await r.json();if(!r.ok)throw new Error(d.message);$('say').textContent=`"${d.machine}" যুক্ত হয়েছে। এই পাতা বন্ধ করুন, সংযোগকারী পেছনে চলতে থাকবে।`;$('f').querySelectorAll('input,select').forEach(i=>i.disabled=true);await fetch(at+'/close',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})}catch(x){$('say').textContent=said[x.message]||(/^404/.test(x.message)?'কোডটি ভুল বা ১০ মিনিট পার হয়েছে। নতুন কোড নিন।':'হয়নি: '+x.message);$('go').disabled=false}};
+state();
+</script></html>

@@ -8,6 +8,7 @@ use App\Models\Member;
 use App\Models\Patient;
 use App\Models\User;
 use App\Services\Overview;
+use App\Services\ReportDesk;
 use App\Support\Platform;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia;
@@ -46,7 +47,7 @@ class LearnTest extends TestCase
     {
         $this->org();
         $order = $this->verified($this->practice('hiv'), 'hiv', ['HIV' => 'Non-reactive']);
-        $data = (new \ReflectionMethod(\App\Services\ReportDesk::class, 'snapshot'))->invoke(app(\App\Services\ReportDesk::class), $order);
+        $data = (new \ReflectionMethod(ReportDesk::class, 'snapshot'))->invoke(app(ReportDesk::class), $order);
         $this->assertTrue($data['practice']);
         $this->assertStringContainsString('NOT A REPORT', view('paper.report', ['r' => $data, 'small' => false, 'pictures' => [], 'names' => [], 'paper' => null])->render());
     }

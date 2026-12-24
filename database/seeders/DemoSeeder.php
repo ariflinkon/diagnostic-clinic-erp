@@ -415,6 +415,8 @@ class DemoSeeder extends Seeder
                 Tenant::enter($org, $this->people['technologist']);
                 foreach (Control::with('machine')->get() as $c) {
                     $z = $this->near(0, 0.8, 2);
+                    // Now and then a control fails and is run again after the machine was cleaned.
+                    $ago > 0 && mt_rand(0, 34) === 0 && app(QcDesk::class)->fix(app(QcDesk::class)->run($c->machine, $c->field_id, [$c->id => (string) round((float) $c->mean + 3.4 * (float) $c->sd, 3)]), 'পরিষ্কার করে আবার চালানো হলো (ডেমো)');
                     app(QcDesk::class)->run($c->machine, $c->field_id, [$c->id => (string) round((float) $c->mean + max(-1.8, min(1.8, (float) $z)) * (float) $c->sd, 3)]);
                 }
                 $count = $ago === 0 ? 18 : mt_rand(3, 6);
@@ -482,7 +484,12 @@ class DemoSeeder extends Seeder
             return;
         }
         Tenant::enter($org, $this->people['technologist']);
-        foreach ($bill->samples()->get() as $s) {
+        if (! $today && mt_rand(0, 59) === 0 && ($bad = $bill->samples()->first())) {
+            $samples->reject($bad, array_rand(['clotted' => 1, 'hemolysed' => 1, 'short' => 1]));
+            $step(10, 20);
+            $samples->take($bill->samples()->where('state', 'waiting')->firstOrFail(), true);
+        }
+        foreach ($bill->samples()->where('state', 'taken')->get() as $s) {
             $samples->receive($s);
         }
         foreach (Study::with('order.test')->whereHas('order', fn ($q) => $q->where('bill_id', $bill->id))->get() as $study) {
@@ -539,6 +546,10 @@ class DemoSeeder extends Seeder
                 Tenant::enter($org, $this->people['reception']);
                 $report = app(ReportDesk::class)->signed(Report::findOrFail($report->id));
                 app(ReportDesk::class)->deliver($report, $bill->patient->name);
+                if (! $today && mt_rand(0, 249) === 0 && $step(20, 60)) {
+                    Tenant::enter($org, $this->people['signer']);
+                    app(ReportDesk::class)->correct(Report::findOrFail($report->id), [], 'মন্তব্যে ভুল ছিল (ডেমো)', self::PIN, [], 'Comment corrected, demo only.');
+                }
             }
         }
         $this->at($end);

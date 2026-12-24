@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Domain\Analyzer\Astm;
+use App\Domain\Analyzer\Csv;
 use App\Domain\Analyzer\Hl7;
 use App\Domain\Number;
 use App\Domain\Units;
@@ -30,13 +31,14 @@ final class MachineDesk
                 return ['new' => false, 'message' => $known];
             }
             $hl7 = str_starts_with(ltrim($raw, "\x0b\r\n "), 'MSH');
+            $csv = ! $hl7 && Csv::looks($raw);
             $orders = $error = null;
             try {
-                $orders = $hl7 ? Hl7::parse($raw) : Astm::parse($raw);
+                $orders = $hl7 ? Hl7::parse($raw) : ($csv ? Csv::parse($raw) : Astm::parse($raw));
             } catch (InvalidArgumentException $e) {
                 $error = $e->getMessage();
             }
-            $message = MachineMessage::create(['machine_id' => $machine->id, 'hash' => $hash, 'raw' => base64_encode($raw), 'protocol' => $hl7 ? 'hl7' : 'astm', 'error' => $error]);
+            $message = MachineMessage::create(['machine_id' => $machine->id, 'hash' => $hash, 'raw' => base64_encode($raw), 'protocol' => $hl7 ? 'hl7' : ($csv ? 'csv' : 'astm'), 'error' => $error]);
             foreach ($orders ?? [] as $order) {
                 if ($order['results'] === []) {
                     continue;
