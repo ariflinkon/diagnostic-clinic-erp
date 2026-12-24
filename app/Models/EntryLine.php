@@ -14,4 +14,9 @@ class EntryLine extends TenantModel
     {
         return $this->belongsTo(Account::class, 'account_id');
     }
+
+    public function entry(): BelongsTo
+    {
+        return $this->belongsTo(Entry::class, 'entry_id');
+    }
 }

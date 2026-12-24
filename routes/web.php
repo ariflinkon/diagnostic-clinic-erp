@@ -3,6 +3,8 @@
 use App\Http\Controllers\DoctorController;
 use App\Http\Controllers\ImagingController;
 use App\Http\Controllers\LabController;
+use App\Http\Controllers\LawController;
+use App\Http\Controllers\MoneyController;
 use App\Http\Controllers\OpenController;
 use App\Http\Controllers\PageController;
 use App\Http\Controllers\ReceptionController;
@@ -11,6 +13,7 @@ use App\Http\Controllers\SerialController;
 use App\Http\Controllers\SessionController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SpecialController;
+use App\Http\Controllers\StockController;
 use App\Http\Controllers\ThingsController;
 use Illuminate\Support\Facades\Route;
 
@@ -61,6 +64,7 @@ Route::middleware('work')->group(function () {
         Route::middleware('work:bill.create|bill.view|deliver')->group(function () {
             Route::get('catalogue', [ReceptionController::class, 'catalogue']);
             Route::get('bills', [ReceptionController::class, 'index']);
+            Route::post('gift', [ReceptionController::class, 'gift']);
             Route::get('cards/{code}', [ReceptionController::class, 'card']);
             Route::get('bills/{id}', [ReceptionController::class, 'get'])->whereNumber('id');
             Route::get('find', [ReceptionController::class, 'find']);
@@ -196,6 +200,71 @@ Route::middleware('work')->group(function () {
             Route::get('visits/{id}/paper', [DoctorController::class, 'prescription']);
             Route::get('visits/report/{id}', [DoctorController::class, 'report']);
         });
+
+        // stock
+        Route::middleware('work:stock|stock.use')->prefix('stock')->group(function () {
+            Route::get('/', [StockController::class, 'index']);
+            Route::post('items/{item}/take', [StockController::class, 'take']);
+            Route::post('lots/{id}/open', [StockController::class, 'open']);
+            Route::get('waste', [StockController::class, 'waste']);
+        });
+        Route::middleware('work:stock')->prefix('stock')->group(function () {
+            Route::get('items/{item}/match', [StockController::class, 'match']);
+            Route::post('items/{item}/count', [StockController::class, 'count']);
+            Route::get('purchases', [StockController::class, 'purchases']);
+            Route::post('purchases', [StockController::class, 'buy']);
+            Route::post('suppliers/{supplier}/pay', [StockController::class, 'pay']);
+        });
+        Route::get('stock/contracts', [StockController::class, 'contracts'])->middleware('work:profit.view');
+
+        // money
+        Route::prefix('money')->group(function () {
+            Route::get('here', [MoneyController::class, 'here']);
+            Route::post('here', [MoneyController::class, 'clock']);
+            Route::middleware('work:books.view')->group(function () {
+                Route::get('today', [MoneyController::class, 'today']);
+                Route::get('expenses', [MoneyController::class, 'expenses']);
+                Route::get('books', [MoneyController::class, 'books']);
+                Route::get('entries', [MoneyController::class, 'entries']);
+                Route::get('partners', [MoneyController::class, 'partners']);
+            });
+            Route::middleware('work:books.write')->group(function () {
+                Route::post('expenses', [MoneyController::class, 'expense']);
+                Route::post('expenses/{id}/undo', [MoneyController::class, 'undoExpense']);
+                Route::post('transfer', [MoneyController::class, 'transfer']);
+                Route::post('settle/{type}/{id}', [MoneyController::class, 'settle']);
+                Route::post('lock', [MoneyController::class, 'lock']);
+                Route::post('partners/{id}', [MoneyController::class, 'partner']);
+                Route::post('staff/{id}/advance', [MoneyController::class, 'advance']);
+                Route::post('staff/{id}/salary', [MoneyController::class, 'salary']);
+            });
+            Route::get('tests', [MoneyController::class, 'tests'])->middleware('work:profit.view');
+            Route::get('odd', [MoneyController::class, 'odd'])->middleware('work:audit');
+            Route::get('sources', [MoneyController::class, 'sources'])->middleware('work:referral.view');
+            Route::get('staff', [MoneyController::class, 'staff'])->middleware('work:staff|books.write');
+            Route::post('staff/{id}/day', [MoneyController::class, 'attendance'])->middleware('work:staff');
+        });
+
+        // law, rights and exports
+        Route::prefix('law')->group(function () {
+            Route::middleware('work:licence')->group(function () {
+                Route::get('/', [LawController::class, 'index']);
+                Route::post('licences/{id}/paper', [LawController::class, 'licencePaper']);
+                Route::get('licences/{id}/paper', [LawController::class, 'showLicence']);
+                Route::get('inspection', [LawController::class, 'inspection']);
+                Route::get('found', [LawController::class, 'found']);
+                Route::post('found', [LawController::class, 'sent']);
+                Route::get('found/sheet', [LawController::class, 'foundSheet']);
+                Route::post('wishes/{id}', [LawController::class, 'answer']);
+                Route::get('patients/{id}/file', [LawController::class, 'patientFile']);
+            });
+            Route::get('fees', [LawController::class, 'fees'])->middleware('work:settings|licence');
+            Route::get('wishes', [LawController::class, 'wishes'])->middleware('work:licence|patient.write');
+            Route::post('wishes', [LawController::class, 'wish'])->middleware('work:licence|patient.write');
+            Route::get('views', [LawController::class, 'views'])->middleware('work:audit');
+            Route::post('patients/{id}/known', [LawController::class, 'known'])->middleware('work:patient.write');
+        });
+        Route::get('export/{kind}', [LawController::class, 'export'])->middleware('work:export');
 
         // lists and settings
         Route::get('things/{name}', [ThingsController::class, 'index']);

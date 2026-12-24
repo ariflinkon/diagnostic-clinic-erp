@@ -49,6 +49,7 @@ final class LabDesk
             if ($order->sample->state === 'received') {
                 $order->sample->update(['state' => 'testing']);
             }
+            app(StockDesk::class)->test($order);
             Trail::note($order, 'entered', ['source' => $more['source'] ?? 'hand', 'run' => $order->run]);
 
             return $order->refresh();

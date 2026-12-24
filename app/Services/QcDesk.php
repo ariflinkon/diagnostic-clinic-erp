@@ -37,7 +37,10 @@ final class QcDesk
         $before = $this->history($machine->id, $field, 12)->takeUntil(fn ($r) => $r->verdict === 'rejected')->reverse()->map(fn ($r) => array_column($r->values, 'z'))->values()->all();
         [$verdict, $rule] = Westgard::judgeZ([...$before, array_column($run, 'z')], Tenant::org()->setting('westgard'));
 
-        return ControlRun::create(['machine_id' => $machine->id, 'field_id' => $field, 'values' => $run, 'verdict' => $verdict, 'rule' => $rule, 'run_at' => now(), 'member_id' => Tenant::member()->id]);
+        $made = ControlRun::create(['machine_id' => $machine->id, 'field_id' => $field, 'values' => $run, 'verdict' => $verdict, 'rule' => $rule, 'run_at' => now(), 'member_id' => Tenant::member()->id]);
+        app(StockDesk::class)->control($made);
+
+        return $made;
     }
 
     public function fix(ControlRun $run, string $note): void

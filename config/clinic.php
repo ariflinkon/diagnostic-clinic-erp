@@ -10,6 +10,8 @@ return [
     'hub' => ['url' => env('HUB_URL', 'https://geckox.net'), 'secret' => env('HUB_SECRET'), 'access_minutes' => 15],
     'disk' => env('CLINIC_DISK', 'local'),
     'location' => env('CLINIC_LOCATION', 'unknown'),
+    // A second place inside the country for the encrypted backups. A disk of config/filesystems.php; empty means there is none.
+    'copy' => ['disk' => env('CLINIC_COPY_DISK')],
     // Signs somebody in without the website. Only for a computer of a developer.
     'demo_login' => env('CLINIC_DEMO_LOGIN', false),
     'link_days' => 30,

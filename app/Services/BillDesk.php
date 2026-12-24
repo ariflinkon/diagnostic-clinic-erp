@@ -49,8 +49,14 @@ final class BillDesk
             $patient = isset($data['patient_id']) ? Patient::whereNull('merged_into')->findOrFail($data['patient_id']) : app(PatientDesk::class)->create($data['patient']);
             [$items, $tests] = $this->items($data, $counter->branch_id, $at->format('Y-m-d'));
             $card = blank($data['card'] ?? null) ? null : $this->card($data['card'], $data);
+            $gift = ($data['fee_to_patient'] ?? false) && isset($data['referrer_id']);
+            if ($gift) {
+                $amount = self::gift($items, (int) $data['referrer_id']);
+                $data['discounts'] = $amount > 0 ? [['kind' => 'amount', 'value' => $amount]] : [];
+                $data['discount_reason'] = 'রেফারেল ফির বদলে রোগীকে ছাড়';
+            }
             $total = Sum::total($items, $data['discounts'] ?? []);
-            $card === null && $this->checkDiscount($total, $data);
+            $card === null && ! $gift && $this->checkDiscount($total, $data);
             if (isset($data['expected_net']) && (int) $data['expected_net'] !== $total['net']) {
                 // The price changed while the counter was away, or on another computer. A person decides, not the software.
                 throw new Refused('দাম বদলেছে। নতুন অঙ্ক দেখে আবার নিশ্চিত করুন।', 'PRICE_CHANGED', ['net' => $total['net']], 409);
@@ -63,7 +69,7 @@ final class BillDesk
             $bill = Bill::create([
                 'uuid' => $data['uuid'], 'counter_id' => $counter->id, 'branch_id' => $counter->branch_id, 'seq' => $counter->next_bill, 'no' => $counter->letter.'-'.str_pad((string) $counter->next_bill, 6, '0', STR_PAD_LEFT),
                 'patient_id' => $patient->id, 'shift_id' => $this->shift($counter)?->id, 'day' => $at->format('Y-m-d'), 'state' => 'final', 'gross' => $total['gross'], 'discount' => $total['discount'], 'net' => $total['net'],
-                'discount_reason' => $data['discount_reason'] ?? null, 'card_id' => $card?->id, 'discount_by' => $total['discount'] > 0 ? ($card->approved_by ?? $member?->id) : null, 'source' => $data['source'] ?? 'self', 'referrer_id' => $data['referrer_id'] ?? null,
+                'discount_reason' => $data['discount_reason'] ?? null, 'card_id' => $card?->id, 'discount_by' => $total['discount'] > 0 ? ($card->approved_by ?? $member?->id) : null, 'source' => $data['source'] ?? 'self', 'referrer_id' => $data['referrer_id'] ?? null, 'fee_to_patient' => $gift,
                 'corporate_id' => $data['corporate_id'] ?? null, 'price_list' => $data['price_list'] ?? 'general', 'urgent' => $urgent, 'pregnant' => $data['pregnant'] ?? null, 'promised_at' => $promised,
                 'link_token' => $token, 'link_hash' => hash('sha256', $token), 'receipt_code' => $data['receipt_code'] ?? str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT),
                 'link_until' => now()->addDays(config('clinic.link_days')), 'practice' => $practice, 'member_id' => $member->id,
@@ -92,6 +98,26 @@ final class BillDesk
 
             return $bill->refresh();
         });
+    }
+
+    /** What the sender would have earned on these lines, for the patient instead. */
+    private static function gift(array $items, int $referrer): int
+    {
+        $lines = [];
+        foreach ($items as $item) {
+            $tests = Test::whereIn('id', $item['tests'])->orderBy('id')->get();
+            foreach ($tests->isEmpty() ? [] : \App\Domain\Money::split($item['price'], $tests->map(fn ($t) => max(1, $tests->count() === 1 ? 1 : (PriceList::of('test', $t->id) ?? 1)))->all()) as $i => $net) {
+                $lines[] = ['test' => $tests[$i], 'net' => $net];
+            }
+        }
+
+        return ReferralDesk::gift($referrer, $lines);
+    }
+
+    /** The same, asked by the screen before the bill is made. */
+    public function giftFor(array $data, int $branch): int
+    {
+        return DB::transaction(fn () => self::gift($this->items($data, $branch, now()->format('Y-m-d'))[0], (int) $data['referrer_id']));
     }
 
     /** Another link and another code; whoever has the old ones sees nothing any more. */
@@ -306,6 +332,7 @@ final class BillDesk
                 $line->item_type === 'fee' && \App\Models\Serial::whereKey($line->item_id)->update(['bill_id' => null]);
                 foreach (Order::where('bill_line_id', $line->id)->get() as $order) {
                     $order->update(['state' => Flow::must('test', $order->state, 'cancelled')]);
+                    app(ReferralDesk::class)->undo($order);
                 }
             }
             foreach ($bill->samples()->where('state', 'waiting')->with('orders')->get() as $sample) {

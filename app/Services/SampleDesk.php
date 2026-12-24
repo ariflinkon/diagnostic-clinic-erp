@@ -136,6 +136,9 @@ final class SampleDesk
             }
             $sample->update($set + ['state' => $to]);
             Trail::note($sample, $to, $note);
+            if ($to === 'taken') {
+                Order::with(['bill', 'test', 'line'])->where('sample_id', $sample->id)->where('state', '!=', 'cancelled')->get()->each(fn (Order $o) => app(ReferralDesk::class)->earn($o));
+            }
 
             return $sample;
         });

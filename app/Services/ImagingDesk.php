@@ -77,6 +77,8 @@ final class ImagingDesk
             $study->update(['state' => 'taken', 'taken_at' => now(), 'taken_by' => Tenant::member()->id, 'films' => $data['films'] ?? [], 'dose' => $data['dose'] ?? null, 'pregnancy_asked' => $data['pregnancy_asked'] ?? false]);
             $order->update(['state' => 'received']);
             Trail::note($order, 'picture_taken');
+            app(ReferralDesk::class)->earn($order);
+            app(StockDesk::class)->test($order);
 
             return $study;
         });

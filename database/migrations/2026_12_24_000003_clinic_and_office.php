@@ -480,6 +480,7 @@ return new class extends Migration
         });
         Schema::table('bills', function (Blueprint $t) {
             $t->unsignedBigInteger('card_id')->nullable()->after('corporate_id');
+            $t->boolean('fee_to_patient')->default(false)->after('referrer_id'); // the referral fee was given to the patient as a discount
             $t->foreignId('admission_id')->nullable()->after('card_id')->constrained();
         });
         Schema::table('corporates', function (Blueprint $t) {

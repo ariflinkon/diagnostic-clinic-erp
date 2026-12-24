@@ -109,7 +109,7 @@ final class Paper
     }
 
     /** Any other paper: price list, registers, discharge notes. @param array<string, mixed> $data */
-    public function page(string $view, array $data, string $title, string $format = 'A4', bool $letterhead = true, array $margins = []): string
+    public function page(string $view, array $data, string $title, string $format = 'A4', bool $letterhead = true, array $margins = [], array $papers = []): string
     {
         $pdf = $this->make($margins + ['format' => $format, 'margin_left' => 14, 'margin_right' => 14, 'margin_top' => $letterhead ? 34 : 14, 'margin_bottom' => 18, 'margin_header' => 8, 'margin_footer' => 7]);
         $pdf->SetTitle($title);
@@ -119,7 +119,15 @@ final class Paper
         $pdf->use_kwt = true;
         $pdf->WriteHTML(self::signs(view($view, $data)->render()));
 
+        $papers === [] || LawDesk::add($pdf, $papers);
+
         return $this->out($pdf);
+    }
+
+    /** A page with other papers behind it. @param list<array{0: string, 1: string, 2?: string}> $papers */
+    public function bundle(string $view, array $data, string $title, array $papers): string
+    {
+        return $this->page($view, $data, $title, papers: $papers);
     }
 
     /**
