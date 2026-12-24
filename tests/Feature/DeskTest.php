@@ -190,6 +190,8 @@ class DeskTest extends TestCase
 
     public function test_a_bill_made_without_internet_keeps_the_day_and_hour_of_dhaka(): void
     {
+        // The centre and its prices are there before that night, whatever day this runs on.
+        $this->travelTo('2026-12-23 10:00');
         $this->org();
         $this->travelTo('2026-12-24 03:00');
         $counter = Counter::firstOrFail();

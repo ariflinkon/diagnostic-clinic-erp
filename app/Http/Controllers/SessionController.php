@@ -35,6 +35,10 @@ class SessionController extends Controller
         if (Auth::check()) {
             return $this->home($request);
         }
+        // A server that shows only the demonstration has no accounts to sign in with.
+        if (config('clinic.demo_login') && blank(config('clinic.hub.secret'))) {
+            return redirect()->route('demo');
+        }
         $state = Str::random(40);
         $request->session()->put('sso_state', $state);
 

@@ -11,11 +11,13 @@ use App\Models\Patient;
 use App\Models\Test;
 use App\Services\BillDesk;
 use App\Services\PatientDesk;
+use App\Services\Pins;
 use App\Services\PriceList;
 use App\Services\SampleDesk;
 use App\Support\Catalogue;
 use App\Support\Desks;
 use App\Support\Tenant;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -82,6 +84,8 @@ class PageController extends Controller
         abort_unless(config('clinic.demo_login'), 404);
         $org = Org::where('is_demo', true)->when($request->query('kind'), fn ($q, $k) => $q->where('kind', $k))->orderBy('id')->firstOrFail();
         $member = Member::withoutGlobalScope('org')->where('org_id', $org->id)->where('active', true)->whereNotNull('user_id')->when($role, fn ($q) => $q->whereJsonContains('roles', $role))->orderBy('id')->firstOrFail();
+        // Somebody who walked here before may have changed it.
+        Tenant::run($org, fn () => Pins::set($member, DemoSeeder::PIN));
         Auth::loginUsingId($member->user_id);
         $request->session()->regenerate();
         $request->session()->put('member_id', $member->id);

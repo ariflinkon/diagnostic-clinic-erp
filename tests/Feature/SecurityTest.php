@@ -3,13 +3,17 @@
 namespace Tests\Feature;
 
 use App\Models\Member;
+use App\Models\Org;
 use App\Models\User;
+use App\Services\Pins;
 use App\Support\Files;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia;
 use Tests\TestCase;
 
 /** Section 13. */
@@ -45,6 +49,27 @@ class SecurityTest extends TestCase
         config(['clinic.demo_login' => false]);
         $this->get('/demo/owner')->assertNotFound();
         $this->assertFalse(app()->environment('production') && Route::has('inertia.devtools'));
+    }
+
+    public function test_the_open_demonstration_shows_only_invented_centres_and_is_never_emptied_beside_a_real_one(): void
+    {
+        $real = $this->org();
+        config(['clinic.demo_login' => true, 'clinic.hub.secret' => null]);
+        $this->get('/demo/owner')->assertNotFound();
+        $this->artisan('clinic:demo')->expectsOutputToContain('Nothing was done')->assertFailed();
+        $this->assertTrue(Org::whereKey($real->id)->exists());
+
+        $demo = $this->org('diagnostic', 'ডেমো');
+        $demo->update(['is_demo' => true]);
+        $member = Member::firstOrFail();
+        Pins::set($member, '975310');
+        $this->get('/login')->assertRedirect(route('demo'));
+        $this->get('/demo/owner')->assertRedirect(route('home'));
+        Pins::check($member->fresh(), DemoSeeder::PIN);
+        $this->get('/desk/owner')->assertInertia(fn (AssertableInertia $p) => $p->where('work.org.id', $demo->id)->where('work.org.walk', DemoSeeder::PIN));
+        config(['clinic.demo_login' => false]);
+        $this->get('/desk/owner')->assertInertia(fn (AssertableInertia $p) => $p->where('work.org.walk', null));
+        $this->artisan('clinic:demo')->assertFailed();
     }
 
     public function test_pages_run_only_their_own_scripts(): void

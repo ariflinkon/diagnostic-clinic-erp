@@ -7,9 +7,12 @@ use App\Services\Fit;
 use App\Services\Messenger;
 use App\Services\WardDesk;
 use App\Support\Tenant;
+use Database\Seeders\DemoSeeder;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Storage;
 
 Artisan::command('clinic:key {--backup}', function () {
     if ($this->option('backup')) {
@@ -67,6 +70,28 @@ Artisan::command('clinic:restore {name} {--force} {--disk=}', function (string $
     return $wrong === [] ? 0 : 1;
 })->purpose('Puts a backup into an empty database and proves the books');
 
-Schedule::command('clinic:backup')->dailyAt('02:30')->when(fn () => filled(config('clinic.backup.key')));
+Artisan::command('clinic:demo {--days=30}', function () {
+    // It empties the whole database, so every sign of a real centre stops it.
+    if (! config('clinic.demo_login') || filled(config('clinic.hub.secret')) || (Schema::hasTable('orgs') && Org::where('is_demo', false)->exists())) {
+        $this->error('This is not a server for the demonstration only. Nothing was done.');
+
+        return 1;
+    }
+    $this->call('down', ['--retry' => 60]);
+    try {
+        $this->call('migrate:fresh', ['--force' => true]);
+        Storage::disk(config('clinic.disk'))->deleteDirectory('orgs');
+        $_ENV['DEMO_DAYS'] = (string) max(3, (int) $this->option('days'));
+        $this->call('db:seed', ['--class' => DemoSeeder::class, '--force' => true]);
+    } finally {
+        $this->call('up');
+    }
+
+    return 0;
+})->purpose('Wipes a server that shows only the demonstration and fills it again');
+
+// Three times in the working day, because the invented day goes only as far as the hour it was made.
+Schedule::command('clinic:demo')->cron('10 9,13,18 * * *')->when(fn () => config('clinic.demo_login') && app()->isProduction());
+Schedule::command('clinic:backup')->dailyAt('02:30')->when(fn () => filled(config('clinic.backup.key')) && ! config('clinic.demo_login'));
 Schedule::command('clinic:night')->dailyAt('00:05');
 Schedule::command('clinic:minute')->everyMinute()->withoutOverlapping();

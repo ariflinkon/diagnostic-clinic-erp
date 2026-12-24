@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react';
 import { api, Refusal } from './api';
+import { url } from './base';
 
 /**
  * Work that was done without internet. It waits here, encrypted with a key that this browser keeps and never shows, in the order it was done,
@@ -11,7 +12,8 @@ type Row = { id: string; kind: string; iv: Uint8Array; data: ArrayBuffer };
 const wait = <T>(r: IDBRequest<T>) => new Promise<T>((ok, no) => { r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
 let opened: Promise<IDBDatabase> | null = null;
 const db = () => (opened ??= new Promise((ok, no) => {
-    const r = indexedDB.open('desk', 1);
+    // The open demonstration stands on the same website. Its waiting bills must never go to a real centre, nor the other way.
+    const r = indexedDB.open('desk ' + url(''), 1);
     r.onupgradeneeded = () => { r.result.createObjectStore('keys'); r.result.createObjectStore('rows', { keyPath: 'id' }); };
     r.onsuccess = () => ok(r.result);
     r.onerror = () => no(r.error);

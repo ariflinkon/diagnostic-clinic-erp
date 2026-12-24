@@ -32,7 +32,9 @@ touch "$WEB/.diagnostic"
 # Build files of the version before stay for a month, for desks that are still open.
 for part in build fonts learn connector; do [ -d "public/$part" ] && cp -R "public/$part" "$WEB/"; done
 cp public/mark.svg public/manifest.json public/sw.js public/robots.txt public/favicon.ico "$WEB/"
-cp deploy/public/index.php deploy/public/.htaccess "$WEB/"
+cp deploy/public/.htaccess "$WEB/"
+# A second one beside it, such as the open demonstration, has another folder.
+sed "s#/diagnostic-app'#/$(basename "$APP")'#" deploy/public/index.php > "$WEB/index.php"
 find "$WEB/build" -type f -mtime +30 -exec sh -c 'for f; do [ -f "public/build/${f#"$0"/build/}" ] || rm -f "$f"; done' "$WEB" {} +
 chmod 600 .env
 "$PHP" artisan clinic:check || true

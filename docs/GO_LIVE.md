@@ -4,8 +4,8 @@
 
 ## আগে যা ঠিক থাকতে হবে
 
-- [x] License Panel-এর PR 20 আর GeckoX-Business-Hub-এর PR 50 merge করা হয়েছে (২৪ ডিসেম্বর ২০২৬)। ধাপ ১ থেকে ৫ ওই দিনই করা; ৬-এর ১ থেকে ৩ আর ৭ বাকি।
-- [ ] [OPEN-ITEMS](OPEN-ITEMS.md)-এর "বিক্রির আগে" অংশ দেখা হয়েছে। সবচেয়ে বড়টি: **রোগীর তথ্য বিদেশের সার্ভারে রাখা যাবে কি না, আইনজীবীর লিখিত মত।** মত না এলে দেশের ভেতরের সার্ভার নিন, কোড বদলাতে হবে না।
+- [x] License Panel-এর PR 20 আর GeckoX-Business-Hub-এর PR 50 merge করা হয়েছে (২৪ ডিসেম্বর ২০২৬)। ধাপ ১ থেকে ৫ ওই দিনই করা।
+- [ ] [OPEN-ITEMS](OPEN-ITEMS.md)-এর "আগে যা দেখতে হবে" অংশ দেখা হয়েছে। সবচেয়ে বড়টি: **রোগীর তথ্য বিদেশের সার্ভারে রাখা যাবে কি না, আইনজীবীর লিখিত মত।** মত না এলে দেশের ভেতরের সার্ভার নিন, কোড বদলাতে হবে না।
 - [x] প্যাকেজের দাম ঠিক হয়েছে।
 - [ ] সার্ভারে PHP 8.3 বা নতুন (extension: curl, dom, fileinfo, gd, mbstring, openssl, pdo_mysql, zip) আর MariaDB 10.6 বা নতুন।
 
@@ -78,7 +78,27 @@ sh deploy/check.sh https://geckox.net/diagnostic
 2. নিজের একটি অ্যাকাউন্টে "পরীক্ষা" নামে প্রতিষ্ঠান খুলে একটি বানানো রোগীর বিল, নমুনা, ফল, সই ও ডেলিভারি করুন। আসল রোগীর তথ্য দেবেন না।
 3. একটি backup খালি database-এ ফিরিয়ে দেখুন ([backup গাইড](guide/BACKUP.md))।
 
-## ৭. চালু
+## ৭. খোলা ডেমো
+
+পণ্যের পাতার "নমুনা খুলুন" বোতাম যায় `geckox.net/diagnostic-demo/demo`-তে। এটি একই কোডের আরেকটি বসানো, নিজের database ও key নিয়ে; আসল সেন্টারের তথ্যের সঙ্গে এর কোনো যোগ নেই। আরেকটি খালি database বানিয়ে:
+
+```
+cd ~/domains/geckox.net
+git clone https://github.com/ariflinkon/diagnostic-clinic-erp.git diagnostic-demo-app && cd diagnostic-demo-app
+CLINIC_DB=নাম CLINIC_DB_USER=ইউজার CLINIC_DB_PASS='পাসওয়ার্ড' /opt/alt/php84/usr/bin/php deploy/configure.php https://geckox.net/diagnostic-demo
+```
+
+`.env`-এ `CLINIC_DEMO_LOGIN=true` দিন, `HUB_SECRET` খালি রাখুন। তারপর:
+
+```
+WEB=~/domains/geckox.net/public_html/diagnostic-demo sh deploy/install.sh
+/opt/alt/php84/usr/bin/php artisan clinic:demo
+```
+
+ধাপ ৫-এর মতো একটি cron দিন, `diagnostic-demo-app` ফোল্ডার ধরে। ডেমো দিনে তিনবার (৯:১০, ১:১০, ৬:১০) সব মুছে নতুন হয়। `clinic:demo` আসল সেন্টার বা `HUB_SECRET` পেলে কিছুই করে না।
+**ফেরা:** `public_html/diagnostic-demo` মুছুন।
+
+## ৮. চালু
 
 Admin, Catalog, Products: Active। পণ্যের পাতা আর Products মেনুতে সঙ্গে সঙ্গে দেখাবে।
 **ফেরা:** বন্ধ করুন। যাঁরা কিনেছেন তাঁদের কাজ চলতে থাকবে।
@@ -88,6 +108,8 @@ Admin, Catalog, Products: Active। পণ্যের পাতা আর Produ
 ```
 cd ~/domains/geckox.net/diagnostic-app && git pull && sh deploy/install.sh && sh deploy/check.sh https://geckox.net/diagnostic
 ```
+
+খোলা ডেমোতেও একই কাজ, `WEB=~/domains/geckox.net/public_html/diagnostic-demo` দিয়ে।
 
 `install.sh` টেবিল বদলানোর আগে নিজেই একটি backup নেয়। বসানোর সময় (সাধারণত এক মিনিটের কম) কাউন্টার ইন্টারনেট না থাকার মতো চলে, বিল জমা থাকে।
 

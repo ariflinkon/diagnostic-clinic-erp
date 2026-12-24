@@ -123,6 +123,24 @@ export function theme(next?: string) {
     return localStorage.getItem('theme') ?? 'auto';
 }
 
+/** What the demonstration is, and on a server that is open to everybody also the way to its other people. */
+function DemoLine() {
+    const { org } = useShared().work, lab = org.kind !== 'chamber', people = WALK.filter(([, , , needs]) => needs === '' || (needs === 'lab' ? lab : org.kind === 'both'));
+    return (
+        <div className="flex flex-wrap items-center justify-center gap-x-4 bg-ink px-3 py-0.5 text-center text-s text-sheet">
+            <span>{t('ডেমো প্রতিষ্ঠান। সব তথ্য বানানো, মাত্রাগুলো নমুনা, রোগীর কাজে নয়।', 'Demo. All data is invented; ranges are samples, not for patients.')}</span>
+            {org.walk && <><span>{t('এখানে আসল রোগীর তথ্য লিখবেন না। দিনে তিনবার সব মুছে নতুন হয়।', 'Never type a real patient here. Everything is wiped three times a day.')} PIN <strong className="num">{org.walk}</strong></span>
+                <select className="min-h-8 border border-soft bg-ink px-2 text-sheet" aria-label={t('অন্য ভূমিকায় দেখুন', 'See it as somebody else')} value="" onChange={(e) => location.assign(url('demo/' + e.target.value))}>
+                    <option value="">{t('অন্য ভূমিকায় দেখুন', 'See it as somebody else')}</option>
+                    <optgroup label={org.name}>{people.map(([role, bn, en]) => <option key={role} value={`${role}?kind=${org.kind}`}>{t(bn, en)}</option>)}</optgroup>
+                    <optgroup label={t('অন্য প্রতিষ্ঠান', 'Another place')}>{PLACES.filter(([kind]) => kind !== org.kind).map(([kind, bn, en]) => <option key={kind} value={`owner?kind=${kind}`}>{t(bn, en)}</option>)}</optgroup>
+                </select></>}
+        </div>
+    );
+}
+const WALK: [string, string, string, '' | 'lab' | 'both'][] = [['owner', 'মালিক', 'Owner', ''], ['reception', 'রিসেপশন', 'Reception', ''], ['technologist', 'ল্যাব টেকনোলজিস্ট', 'Laboratory', 'lab'], ['signer', 'প্যাথলজিস্ট', 'Pathologist', 'lab'], ['radiologist', 'রেডিওলজিস্ট', 'Radiologist', 'lab'], ['doctor', 'ডাক্তার', 'Doctor', ''], ['nurse', 'নার্স', 'Nurse', 'both'], ['accountant', 'হিসাবরক্ষক', 'Accountant', ''], ['store', 'স্টোর', 'Store', '']];
+const PLACES: [string, string, string][] = [['chamber', 'ডাক্তারের চেম্বার', 'A chamber'], ['diagnostic', 'ডায়াগনস্টিক সেন্টার', 'A diagnostic centre'], ['both', 'ডায়াগনস্টিক ও ক্লিনিক', 'A diagnostic centre with a clinic']];
+
 export function Shell({ desk, children, title, right }: { desk?: string; children: ReactNode; title?: string; right?: ReactNode }) {
     const { brand, work, locale, locked } = useShared(), may = useMay();
     const [open, set] = useState<'find' | 'help' | 'waiting' | 'pin' | 'me' | 'wrong' | 'cover' | null>(null), [shut, setShut] = useState(locked), [mode, setMode] = useState(theme);
@@ -162,7 +180,7 @@ export function Shell({ desk, children, title, right }: { desk?: string; childre
                 <button className="quiet" onClick={() => set('help')} aria-label={t('সাহায্য', 'Help')}><Icon name="question" /></button>
                 <button className="quiet" onClick={() => set('me')}><Icon name="user" /><span className="max-w-32 truncate max-md:hidden">{work.me.name}</span></button>
             </header>
-            {work.org.demo && <p className="bg-ink px-3 py-0.5 text-center text-s text-sheet">{t('ডেমো প্রতিষ্ঠান। সব তথ্য বানানো, মাত্রাগুলো নমুনা, রোগীর কাজে নয়।', 'Demo. All data is invented; ranges are samples, not for patients.')}</p>}
+            {work.org.demo && <DemoLine />}
             {(ended || work.access.state === 'grace') && <p className="border-b border-field bg-sheet px-3 py-2"><strong>{ended ? t('প্যাকেজের মেয়াদ শেষ।', 'The package has ended.') : t('প্যাকেজের মেয়াদ শেষ হয়েছে, আর কয়েক দিন চলবে।', 'The package has ended and runs a few more days.')}</strong> {t('নতুন বিল বন্ধ থাকলেও আগের রিপোর্ট, ডেলিভারি ও তথ্য নামানো চলবে।', 'Reports, delivery and export go on.')}</p>}
             {work.access.over && <p className="border-b border-field bg-sheet px-3 py-2">{t(`এই মাসে ${digits(work.access.over.used)}টি বিল হয়েছে, প্যাকেজে ছিল ${digits(work.access.over.limit)}টি। কাউন্টার থামবে না। পরের নবায়নে বড় আকার নিন।`, `${work.access.over.used} bills this month, the package has ${work.access.over.limit}. The counter does not stop. Take a bigger size at the next renewal.`)}</p>}
             <main className="min-h-0 flex-1 overflow-auto">{children}</main>
