@@ -9,6 +9,7 @@
     $heading = null;
 @endphp
 <style>.res td{padding:1.35mm 1mm;border-bottom:0.1mm solid #C9C5C7;vertical-align:middle} .res th{font-size:8pt;font-weight:normal;color:#444;text-align:left;padding:1mm;border-bottom:0.3mm solid #221A1D}</style>
+@if($r['practice'] ?? false)<div style="text-align:center;font-weight:bold;font-size:12pt;border:0.5mm solid #000;padding:1.5mm;margin:1mm 0">অনুশীলন · PRACTICE ONLY, NOT A REPORT</div>@endif
 <div style="font-size:14pt;font-weight:bold;margin:2mm 0 1mm">{{ $r['test']['name'] }}</div>
 @if($r['test']['method'])<div style="font-size:8.5pt;color:#444">Method: {{ $r['test']['method'] }}</div>@endif
 @if($r['rows'] !== [])

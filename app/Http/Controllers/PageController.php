@@ -2,16 +2,25 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\Refused;
+use App\Http\Middleware\Shell;
 use App\Models\Counter;
 use App\Models\Member;
 use App\Models\Org;
+use App\Models\Patient;
+use App\Models\Test;
+use App\Services\BillDesk;
+use App\Services\PatientDesk;
+use App\Services\PriceList;
 use App\Services\SampleDesk;
 use App\Support\Catalogue;
 use App\Support\Desks;
 use App\Support\Tenant;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -46,7 +55,25 @@ class PageController extends Controller
 
     public function learn(?string $desk = null): Response
     {
-        return Inertia::render('Learn', ['desk' => $desk]);
+        return Inertia::render('Learn', ['demo' => (bool) config('clinic.demo_login'), 'desk' => $desk]);
+    }
+
+    /** Somebody learning gets a tube that belongs to nobody: no money, no message, not in any figure, and "practice" on every paper. */
+    public function practice(Request $request): JsonResponse
+    {
+        $desk = $request->validate(['desk' => 'required|in:samples,lab'])['desk'];
+        $tests = Test::where('active', true)->where('kind', 'lab')->orderByRaw("code = 'cbc' desc")->orderBy('id')->get()->filter(fn ($t) => PriceList::of('test', $t->id) !== null)->take(1);
+        $tests->isEmpty() && throw new Refused('আগে কমপক্ষে একটি টেস্টের দাম বসাতে হবে।', 'NO_TEST');
+        $patient = Patient::where('code', Tenant::org()->setting('practice_patient') ?? '')->first() ?? app(PatientDesk::class)->create(['name' => 'অনুশীলন রোগী', 'age' => '30', 'new_for_sure' => true]);
+        Tenant::org()->put('practice_patient', $patient->code);
+        $counter = Shell::counter($request) ?? Counter::where('active', true)->when(Tenant::member()->branch_id, fn ($q, $b) => $q->where('branch_id', $b))->firstOrFail();
+        $bill = app(BillDesk::class)->create($counter, ['uuid' => (string) Str::uuid(), 'patient_id' => $patient->id, 'practice' => true, 'items' => $tests->map(fn ($t) => ['type' => 'test', 'id' => $t->id])->values()->all()]);
+        if ($desk === 'lab') {
+            $samples = app(SampleDesk::class);
+            $bill->samples()->get()->each(fn ($s) => $samples->receive($samples->take($s, true)));
+        }
+
+        return response()->json(['no' => $bill->no, 'barcode' => $bill->samples()->value('barcode')], 201);
     }
 
     /** Walks around a demo organisation without an account. Only on a server where it is switched on, and never into a real organisation. */

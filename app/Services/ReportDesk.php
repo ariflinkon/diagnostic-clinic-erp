@@ -222,7 +222,7 @@ final class ReportDesk
         $tissue = Tissue::where('order_id', $order->id)->first();
 
         return array_filter(['sections' => ImagingDesk::sections($study), 'pregnancy' => $study?->pregnancy, 'pictures' => $study?->pictures ?? $tissue?->pictures, 'culture' => $culture?->only(['final', 'guideline', 'organisms']), 'tissue' => $tissue?->only(['lab_no', 'blocks'])]) + [
-            'kind' => $order->test->kind, 'org' => ['name' => $org->name, 'name_en' => $org->name_en, 'address' => $org->address, 'phone' => $org->phone], 'demo' => $org->is_demo,
+            'kind' => $order->test->kind, 'org' => ['name' => $org->name, 'name_en' => $org->name_en, 'address' => $org->address, 'phone' => $org->phone], 'demo' => $org->is_demo, 'practice' => $order->bill->practice,
             'patient' => ['name' => $patient->name, 'code' => $patient->code, 'age' => $patient->age($at, 'en'), 'sex' => $patient->sex], 'bill' => $order->bill->no,
             'sample' => $order->sample === null ? null : ['barcode' => $order->sample->barcode, 'specimen' => $order->sample->specimen, 'taken_at' => $order->sample->taken_at?->format('Y-m-d H:i'), 'received_at' => $order->sample->received_at?->format('Y-m-d H:i')],
             'test' => ['code' => $order->test->code, 'name' => $order->test->name, 'dept' => $order->test->dept, 'method' => $order->test->method, 'secret' => $order->test->secret],

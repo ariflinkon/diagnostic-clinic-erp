@@ -10,7 +10,7 @@ import { Dialog, fail, Field, Form, State, tell, useBusy } from '../parts/ui';
 import { Tokens } from './reception';
 
 export type Sample = {
-    id: number; barcode: string; state: string; tube: string | null; specimen: string | null; dept: string; bill: string; bill_id: number; patient: Person; tests: string[]; orders: number[]; prep: string[]; urgent: boolean; promised_at: string | null; late: boolean; again: boolean;
+    id: number; barcode: string; state: string; tube: string | null; specimen: string | null; dept: string; bill: string; bill_id: number; patient: Person; tests: string[]; orders: number[]; prep: string[]; urgent: boolean; practice: boolean; promised_at: string | null; late: boolean; again: boolean;
     taken_at: string | null; received_at: string | null; created_at: string; taker: string | null; rack: string | null; slot: number | null; shelf: string | null; keep_until?: string; story?: { what: string; at: string; by: string | null }[];
 };
 const STATES = (): Record<string, string> => ({ waiting: t('নেওয়া বাকি', 'To take'), taken: t('নেওয়া হয়েছে', 'Taken'), sent: t('ল্যাবের পথে', 'On the way'), received: t('ল্যাবে', 'In the lab'), testing: t('পরীক্ষা চলছে', 'Being tested'), stored: t('ফ্রিজে রাখা', 'Stored'), rejected: t('বাতিল', 'Rejected'), retaken: t('আবার নেওয়া', 'Taken again'), discarded: t('ফেলা হয়েছে', 'Discarded'), cancelled: t('বাতিল', 'Cancelled') });
@@ -49,7 +49,7 @@ export function Samples() {
                 {now ? (
                     <div className="mt-4 bg-sheet p-5">
                         <div className="flex items-start gap-4"><Tube tube={now.tube} specimen={now.specimen} colours={words.tubes} size={64} /><div className="min-w-0 flex-1"><div className="text-xl font-bold">{now.patient.name}</div><div className="num text-l">{now.patient.age}{now.patient.sex && ', ' + sexName(now.patient.sex)}</div><div className="num text-soft">{now.patient.code} · {now.bill} · {now.barcode}</div></div><strong>{STATES()[now.state]}</strong></div>
-                        <p className="mt-3">{now.tube ? words.tubes[now.tube]?.name : words.specimens[now.specimen ?? '']}: <strong>{now.tests.join(', ').toUpperCase()}</strong>{now.urgent && <strong className="ml-3">{t('জরুরি', 'Urgent')}</strong>}{now.again && <strong className="ml-3 text-high">{t('আবার নেওয়া নমুনা', 'Second sample')}</strong>}</p>
+                        <p className="mt-3">{now.tube ? words.tubes[now.tube]?.name : words.specimens[now.specimen ?? '']}: <strong>{now.tests.join(', ').toUpperCase()}</strong>{now.practice && <strong className="ml-3 border border-ink px-1">{t('অনুশীলন', 'Practice')}</strong>}{now.urgent && <strong className="ml-3">{t('জরুরি', 'Urgent')}</strong>}{now.again && <strong className="ml-3 text-high">{t('আবার নেওয়া নমুনা', 'Second sample')}</strong>}</p>
                         {now.state === 'waiting' && now.prep.map((p) => <p key={p} className="note mt-3">{t('জিজ্ঞেস করুন: ', 'Ask: ')}{p}</p>)}
                         {(now.patient.allergies || now.patient.conditions) && <p className="mt-2 font-semibold text-high">{[now.patient.allergies, now.patient.conditions].filter(Boolean).join(' · ')}</p>}
                         {main === 'take' && <button autoFocus className="do mt-5 w-full" disabled={busy} onClick={() => step(now, 'take', { identity: true })}><Icon name="syringe" />{t('নাম ও বয়স মিলেছে, নমুনা নেওয়া হলো', 'Name and age match, sample taken')}</button>}

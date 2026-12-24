@@ -10,10 +10,10 @@ import { Dialog, fail, Field, Flag, Form, RangeLine, State, tell, useBusy } from
 import { Controls } from './controls';
 import { Machines } from './machines';
 
-type Rack = { sample: number; barcode: string; tube: string | null; specimen: string | null; dept: string; here: boolean; taken: boolean; slot: number | null; bill: string; patient: string; age: string; sex: string | null; urgent: boolean; late: boolean; promised_at: string | null; orders: { id: number; code: string; name: string; state: string }[] };
+type Rack = { sample: number; barcode: string; tube: string | null; specimen: string | null; dept: string; here: boolean; taken: boolean; slot: number | null; bill: string; patient: string; age: string; sex: string | null; urgent: boolean; practice: boolean; late: boolean; promised_at: string | null; orders: { id: number; code: string; name: string; state: string }[] };
 type Before = { value: string; at: string; flag: string; same_method: boolean };
 type FieldRow = { id: number; code: string; name: string; unit: string | null; kind: 'number' | 'choice' | 'text'; choices: string[] | null; decimals: number | null; formula: string | null; heading: string | null; before: Before[]; result: null | { id: number; value: string; flag: string; range: any; source: string; machine: string | null; note: string | null; delta: string | null; delta_open: boolean } };
-export type Order = { id: number; state: string; test: { id: number; code: string; name: string; dept: string; method: string | null; double_entry: boolean; kind: string }; run: number; comment: string | null; urgent: boolean; patient: Person; bill: string; pregnant: boolean | null; sample: { barcode: string; tube: string | null; state: string; taken_at: string | null } | null; fields: FieldRow[]; runs: { run: number; field: string; value: string }[]; path: Way; problems: { reason: string; message: string }[] };
+export type Order = { id: number; state: string; test: { id: number; code: string; name: string; dept: string; method: string | null; double_entry: boolean; kind: string }; run: number; comment: string | null; urgent: boolean; practice: boolean; patient: Person; bill: string; pregnant: boolean | null; sample: { barcode: string; tube: string | null; state: string; taken_at: string | null } | null; fields: FieldRow[]; runs: { run: number; field: string; value: string }[]; path: Way; problems: { reason: string; message: string }[] };
 
 const STATE = (): Record<string, string> => ({ billed: t('নমুনা আসেনি', 'Not here'), received: t('ফল বাকি', 'To enter'), outside: t('বাইরের ল্যাবে', 'Outside'), entered: t('যাচাই বাকি', 'To verify'), repeat: t('আবার পরীক্ষা', 'Repeat'), verified: t('সই বাকি', 'To sign') });
 
@@ -93,7 +93,7 @@ export function Entry({ id, next, changed, steps }: { id: number; next: () => vo
     return (
         <div ref={box} className="grid min-h-0 lg:grid-cols-[minmax(0,1fr)_230px] xl:grid-cols-[minmax(0,1fr)_280px]">
             <section className="min-w-0 bg-sheet px-5 py-4 lg:overflow-y-auto" aria-label={t('ফল লেখা', 'Entering results')}>
-                <div className="flex flex-wrap items-baseline gap-x-4"><h2 className="text-xl">{o.test.name}</h2><span>{STATE()[o.state] ?? ''}</span>{o.urgent && <strong>{t('জরুরি', 'Urgent')}</strong>}</div>
+                <div className="flex flex-wrap items-baseline gap-x-4"><h2 className="text-xl">{o.test.name}</h2><span>{STATE()[o.state] ?? ''}</span>{o.practice && <strong className="border border-ink px-1">{t('অনুশীলন', 'Practice')}</strong>}{o.urgent && <strong>{t('জরুরি', 'Urgent')}</strong>}</div>
                 <p className="num mb-3"><strong>{o.patient.name}</strong>, {o.patient.age}{o.patient.sex && ', ' + sexName(o.patient.sex)}{o.pregnant && ', ' + t('গর্ভবতী', 'pregnant')} · {o.bill} · {o.sample?.barcode}</p>
                 {o.problems.map((p, i) => <p key={i} className={`mb-2 ${p.reason === 'DELTA' ? 'stop' : 'note'}`}>{p.message}</p>)}
                 {o.state === 'billed' && <p className="note mb-3">{t('নমুনা ল্যাবে গ্রহণ হয়নি, তাই ফল লেখা যাবে না।', 'The sample has not been received, so nothing can be entered.')}</p>}

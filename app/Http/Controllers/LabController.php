@@ -47,7 +47,7 @@ class LabController extends Controller
         $orders = $s->orders->where('state', '!=', 'cancelled');
         $promised = $orders->min('promised_at');
 
-        return ['id' => $s->id, 'barcode' => $s->barcode, 'state' => $s->state, 'tube' => $s->tube, 'specimen' => $s->specimen, 'dept' => $s->dept, 'bill' => $s->bill->no, 'bill_id' => $s->bill_id, 'patient' => $s->patient->brief(), 'tests' => $orders->map(fn ($o) => $this->testCode($o->test))->values(),
+        return ['id' => $s->id, 'barcode' => $s->barcode, 'state' => $s->state, 'tube' => $s->tube, 'specimen' => $s->specimen, 'dept' => $s->dept, 'bill' => $s->bill->no, 'bill_id' => $s->bill_id, 'practice' => $s->bill->practice, 'patient' => $s->patient->brief(), 'tests' => $orders->map(fn ($o) => $this->testCode($o->test))->values(),
             'orders' => $orders->pluck('id')->values(), 'prep' => $orders->map(fn ($o) => $o->test->prep)->filter()->unique()->values(), 'urgent' => $orders->contains('urgent', true), 'promised_at' => $promised?->toIso8601String(), 'late' => $promised !== null && $promised->isPast(), 'again' => $s->replaces_id !== null,
             'taken_at' => $s->taken_at?->toIso8601String(), 'received_at' => $s->received_at?->toIso8601String(), 'created_at' => $s->created_at->toIso8601String(), 'taker' => $s->taker?->name, 'rack' => $s->rack, 'slot' => $s->rack_slot, 'shelf' => $s->shelf];
     }
@@ -105,7 +105,7 @@ class LabController extends Controller
         return response()->json($orders->groupBy('sample_id')->map(function ($group) {
             $s = $group->first()->sample;
 
-            return ['sample' => $s->id, 'barcode' => $s->barcode, 'tube' => $s->tube, 'specimen' => $s->specimen, 'dept' => $s->dept, 'here' => $s->received_at !== null, 'taken' => $s->taken_at !== null, 'slot' => $s->rack_slot, 'bill' => $group->first()->bill->no, 'patient' => $group->first()->patient->name, 'age' => $group->first()->patient->age($s->taken_at),
+            return ['sample' => $s->id, 'barcode' => $s->barcode, 'tube' => $s->tube, 'specimen' => $s->specimen, 'dept' => $s->dept, 'here' => $s->received_at !== null, 'taken' => $s->taken_at !== null, 'slot' => $s->rack_slot, 'bill' => $group->first()->bill->no, 'practice' => $group->first()->bill->practice, 'patient' => $group->first()->patient->name, 'age' => $group->first()->patient->age($s->taken_at),
                 'sex' => $group->first()->patient->sex, 'urgent' => $group->contains('urgent', true), 'late' => $group->contains(fn ($o) => $o->promised_at?->isPast()), 'promised_at' => $group->min('promised_at')?->toIso8601String(),
                 'orders' => $group->map(fn (Order $o) => ['id' => $o->id, 'code' => $this->testCode($o->test), 'name' => $this->testName($o->test), 'state' => $o->state])->values()];
         })->sortBy(fn ($r) => [$r['urgent'] ? 0 : 1, $r['late'] ? 0 : 1, $r['here'] ? 0 : 1, $r['slot'] ?? 9999])->values());
@@ -119,7 +119,7 @@ class LabController extends Controller
         Trail::seen($order, $order->patient_id, 'screen');
 
         return response()->json(['id' => $order->id, 'state' => $order->state, 'test' => $order->test->only(['id', 'code', 'name', 'dept', 'method', 'double_entry', 'kind']), 'run' => $order->run, 'comment' => $order->comment, 'urgent' => $order->urgent,
-            'patient' => $order->patient->brief(), 'bill' => $order->bill->no, 'pregnant' => $order->bill->pregnant, 'sample' => $order->sample?->only(['barcode', 'tube', 'state', 'taken_at', 'received_at']),
+            'patient' => $order->patient->brief(), 'bill' => $order->bill->no, 'practice' => $order->bill->practice, 'pregnant' => $order->bill->pregnant, 'sample' => $order->sample?->only(['barcode', 'tube', 'state', 'taken_at', 'received_at']),
             'fields' => $order->test->fields->sortBy('sort')->values()->map(fn ($f) => ['id' => $f->id, 'code' => $f->code, 'name' => $f->name, 'unit' => $f->unit, 'kind' => $f->kind, 'choices' => $f->choices, 'decimals' => $f->decimals, 'formula' => $f->formula, 'heading' => $f->heading,
                 'result' => ($r = $results[$f->id] ?? null) ? ['id' => $r->id, 'value' => $r->value, 'flag' => $r->flag, 'range' => $r->range, 'source' => $r->source, 'machine' => $r->machine?->name, 'note' => $r->note, 'delta' => $r->delta, 'delta_open' => $r->delta_open] : null,
                 'before' => $order->sample === null ? [] : $this->lab->history($f, $order, 5)->map(fn (Result $b) => ['value' => $b->value, 'at' => $b->sample_at->format('Y-m-d'), 'flag' => $b->flag, 'same_method' => $b->method === $order->test->method && $b->unit === $f->unit])]),

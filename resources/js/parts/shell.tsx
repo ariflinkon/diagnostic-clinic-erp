@@ -1,13 +1,15 @@
-import { router } from '@inertiajs/react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { router, usePage } from '@inertiajs/react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { api, useLoad } from '../lib/api';
 import { clock, day, digits, en, money, t, url, useMay, useShared } from '../lib/base';
+import { cover, picture } from '../lib/cover';
+import { GUIDES } from '../lib/guides';
 import { known, listen, useKeys } from '../lib/keys';
 import { answer, load, send, useOffline, wipe, watch, waiting } from '../lib/offline';
 import { Icon } from './icon';
 import { SamplePath, type Way } from './path';
 import { Things } from './things';
-import { Dialog, fail, Form, Notices, SetPin, State, useBusy } from './ui';
+import { Dialog, fail, Form, Notices, SetPin, State, tell, useBusy } from './ui';
 
 type Found = { id: number; no: string; patient: { name: string; age: string; phone: string | null }; due: number; day: string; promised_at: string | null; tests: ({ id: number; name: string } & Way)[] };
 
@@ -30,13 +32,38 @@ function Find({ close }: { close: () => void }) {
     );
 }
 
-function Help({ close }: { close: () => void }) {
-    const keys = known(), { desks } = useShared().work;
+function Help({ close, take }: { close: () => void; take: () => void }) {
+    const keys = known(), { desks, support } = useShared().work, { url: here } = usePage(), guides = desks.filter((d) => GUIDES[d.key]);
     return (
-        <Dialog title={t('কীবোর্ডে কাজ', 'Working with the keyboard')} close={close}>
-            <table className="w-full"><tbody>{Object.entries(keys).map(([k, label]) => <tr key={k} className="border-b border-line"><td className="w-36 py-2"><span className="key">{k === ' ' ? 'Space' : k}</span></td><td>{label}</td></tr>)}</tbody></table>
-            <p className="mt-4">{desks.map((d) => <a key={d.key} className="mr-4 underline" href={url('learn/' + d.key)}>{t(d.name, d.name_en)}: {t('এক পাতার নির্দেশনা', 'guide')}</a>)}</p>
+        <Dialog title={t('সাহায্য', 'Help')} close={close}>
+            {guides.length > 0 && <><h3 className="mb-1 font-semibold">{t('২ মিনিটে শিখুন', 'Learn in two minutes')}</h3><p className="mb-4">{guides.map((d) => <a key={d.key} className="mr-4 inline-block py-1 underline" href={url('learn/' + d.key)}>{t(d.name, d.name_en)}</a>)}</p></>}
+            {support && <><h3 className="mb-1 font-semibold">{t('আটকে গেছেন?', 'Stuck?')}</h3><p className="mb-2">{t('পাতার ছবি পাঠালে তাড়াতাড়ি বোঝা যায়। ছবিতে নাম, ফোন, ফল আর টাকার ওপর কালো ঢাকা পড়ে।', 'A picture of the page helps. Names, phones, results and sums are blacked out on it.')}</p>
+                <div className="mb-5 flex flex-wrap gap-2"><button type="button" className="do" onClick={take}><Icon name="scan" />{t('ঢাকা ছবি তুলুন', 'Take a covered picture')}</button><a className="can" target="_blank" rel="noreferrer" href={`https://wa.me/${support}?text=${encodeURIComponent(t('সাহায্য দরকার। পাতা: ', 'I need help. Page: ') + here.split(/[?#]/)[0])}`}><Icon name="whatsapp-logo" />{t('WhatsApp-এ লিখুন', 'Write on WhatsApp')}</a></div></>}
+            <h3 className="mb-1 font-semibold">{t('কীবোর্ডে কাজ', 'Working with the keyboard')}</h3>
+            <table className="w-full"><tbody>{Object.entries(keys).filter(([, label]) => label).map(([k, label]) => <tr key={k} className="border-b border-line"><td className="w-36 py-2"><span className="key">{k === ' ' ? 'Space' : k}</span></td><td>{label}</td></tr>)}</tbody></table>
         </Dialog>
+    );
+}
+
+/** The page under black boxes, then a picture of it that the person looks at before sending. */
+function Covered({ close }: { close: () => void }) {
+    const [shot, set] = useState<Blob | null>(null), [by, setBy] = useState(false), [busy, run] = useBusy(), off = useRef<() => void>(undefined), { support } = useShared().work;
+    const src = useMemo(() => shot && URL.createObjectURL(shot), [shot]);
+    useEffect(() => () => { src && URL.revokeObjectURL(src); }, [src]);
+    useEffect(() => { off.current = cover(); return () => off.current?.(); }, []);
+    const take = () => run(async () => { const p = await picture().catch(() => null); if (!p) return setBy(true); off.current?.(); set(p); await navigator.clipboard?.write([new ClipboardItem({ 'image/png': p })]).then(() => tell(t('ছবি কপি হয়েছে।', 'The picture is copied.'))).catch(() => {}); });
+    if (shot && src) return (
+        <Dialog wide title={t('ছবিটি দেখে নিন', 'Look at the picture')} close={close}>
+            <img src={src} alt={t('ঢাকা ছবি', 'The covered picture')} className="mb-3 w-full border border-line" />
+            <p className="mb-3">{t('কোনো রোগীর নাম বা ফল দেখা গেলে পাঠাবেন না। WhatsApp খুলে Ctrl+V চাপলে ছবিটি বসবে।', 'Do not send it if a name or result can be read. Open WhatsApp and press Ctrl+V to paste it.')}</p>
+            <div className="flex flex-wrap gap-2"><a className="do" target="_blank" rel="noreferrer" href={`https://wa.me/${support}`}><Icon name="whatsapp-logo" />{t('WhatsApp খুলুন', 'Open WhatsApp')}</a><a className="can" href={src} download="help.png"><Icon name="download-simple" />{t('ছবি নামান', 'Download')}</a></div>
+        </Dialog>
+    );
+    return (
+        <div data-cover className="flex flex-wrap items-center gap-3 border-t-4 border-wine bg-sheet px-4 py-2" role="status">
+            <p className="flex-1">{by ? t('এই ব্রাউজারে বোতামে ছবি ওঠে না। Windows, Shift আর S একসঙ্গে চেপে ছবি তুলুন, তারপর "শেষ" চাপুন।', 'This browser cannot take it. Press Windows, Shift and S together, then "Done".') : t('কালো অংশ ছবিতে পড়া যাবে না। এই পাতাটিই বেছে নিন।', 'What is black cannot be read on the picture. Choose this very tab.')}</p>
+            {!by && <button className="do" disabled={busy} onClick={take}><Icon name="scan" />{t('ছবি তুলুন', 'Take it')}</button>}<button className="can" onClick={close}>{t('শেষ', 'Done')}</button>
+        </div>
     );
 }
 
@@ -98,7 +125,7 @@ export function theme(next?: string) {
 
 export function Shell({ desk, children, title, right }: { desk?: string; children: ReactNode; title?: string; right?: ReactNode }) {
     const { brand, work, locale, locked } = useShared(), may = useMay();
-    const [open, set] = useState<'find' | 'help' | 'waiting' | 'pin' | 'me' | 'wrong' | null>(null), [shut, setShut] = useState(locked), [mode, setMode] = useState(theme);
+    const [open, set] = useState<'find' | 'help' | 'waiting' | 'pin' | 'me' | 'wrong' | 'cover' | null>(null), [shut, setShut] = useState(locked), [mode, setMode] = useState(theme);
     const net = useOffline(), last = useRef(Date.now());
     const lock = () => { work.me.has_pin ? api('lock', {}).then((r) => r.locked && setShut(true)).catch(fail) : set('pin'); };
     useEffect(() => { void load(work.org.id).then(() => send()); const a = listen(), b = watch(); const l = () => setShut(true); addEventListener('locked', l); return () => { a(); b(); removeEventListener('locked', l); }; }, [work.org.id]);
@@ -110,7 +137,7 @@ export function Shell({ desk, children, title, right }: { desk?: string; childre
     }, [shut]);
     const move = (i: number) => work.desks[i] && router.visit(url('desk/' + work.desks[i].key));
     useKeys({
-        '?': [t('এই তালিকা', 'This list'), () => set('help')], '/': [t('রিপোর্ট কোথায় আছে খুঁজুন', 'Find a report'), () => may('bill.view') && set('find')], F4: ['', () => may('bill.view') && set('find')], 'Alt+L': [t('তালা দিন', 'Lock'), lock],
+        '?': [t('সাহায্য', 'Help'), () => set('help')], '/': [t('রিপোর্ট কোথায় আছে খুঁজুন', 'Find a report'), () => may('bill.view') && set('find')], F4: ['', () => may('bill.view') && set('find')], 'Alt+L': [t('তালা দিন', 'Lock'), lock],
         ...Object.fromEntries(work.desks.length > 1 ? work.desks.slice(0, 9).map((d, i) => [`Alt+${i + 1}`, [t(d.name, d.name_en), () => move(i)] as [string, () => void]]) : []),
     });
     const leave = async () => {
@@ -139,7 +166,8 @@ export function Shell({ desk, children, title, right }: { desk?: string; childre
             {(ended || work.access.state === 'grace') && <p className="border-b border-field bg-sheet px-3 py-2"><strong>{ended ? t('প্যাকেজের মেয়াদ শেষ।', 'The package has ended.') : t('প্যাকেজের মেয়াদ শেষ হয়েছে, আর কয়েক দিন চলবে।', 'The package has ended and runs a few more days.')}</strong> {t('নতুন বিল বন্ধ থাকলেও আগের রিপোর্ট, ডেলিভারি ও তথ্য নামানো চলবে।', 'Reports, delivery and export go on.')}</p>}
             {work.access.over && <p className="border-b border-field bg-sheet px-3 py-2">{t(`এই মাসে ${digits(work.access.over.used)}টি বিল হয়েছে, প্যাকেজে ছিল ${digits(work.access.over.limit)}টি। কাউন্টার থামবে না। পরের নবায়নে বড় আকার নিন।`, `${work.access.over.used} bills this month, the package has ${work.access.over.limit}. The counter does not stop. Take a bigger size at the next renewal.`)}</p>}
             <main className="min-h-0 flex-1 overflow-auto">{children}</main>
-            {open === 'find' && <Find close={() => set(null)} />}{open === 'help' && <Help close={() => set(null)} />}{open === 'waiting' && <Waiting close={() => set(null)} />}{open === 'pin' && <SetPin close={() => set(null)} />}
+            {open === 'cover' && <Covered close={() => set(null)} />}
+            {open === 'find' && <Find close={() => set(null)} />}{open === 'help' && <Help close={() => set(null)} take={() => set('cover')} />}{open === 'waiting' && <Waiting close={() => set(null)} />}{open === 'pin' && <SetPin close={() => set(null)} />}
             {open === 'me' && (
                 <Dialog title={work.me.name} close={() => set(null)}>
                     <p className="mb-3 text-soft">{work.org.name}</p>

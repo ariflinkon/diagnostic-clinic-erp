@@ -226,6 +226,8 @@ Route::middleware('work')->group(function () {
         });
         Route::get('stock/contracts', [StockController::class, 'contracts'])->middleware('work:profit.view');
 
+        Route::post('practice', [PageController::class, 'practice'])->middleware(['work:sample.take|result.write', 'throttle:20,1']);
+
         // the page of the owner
         Route::prefix('overview')->group(function () {
             Route::get('today', [OverviewController::class, 'today'])->middleware('work:overview');

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { t, url } from './base';
+import { hear } from './cover';
 
 export class Refusal extends Error {
     constructor(message: string, public reason: string, public status: number, public data: Record<string, any> = {}) { super(message); }
@@ -20,6 +21,7 @@ export async function api<T = any>(path: string, body?: unknown): Promise<T> {
     }
     window.dispatchEvent(new CustomEvent('net', { detail: true }));
     const data = await answer.json().catch(() => ({}));
+    hear(data);
     if (answer.ok) return data as T;
     if (answer.status === 423) window.dispatchEvent(new Event('locked'));
     if (answer.status === 401 || answer.status === 419) location.reload();

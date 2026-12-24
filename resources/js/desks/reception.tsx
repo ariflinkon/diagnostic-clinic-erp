@@ -27,7 +27,7 @@ function Slip({ children }: { children: ReactNode }) { return <div className="sl
 export function Reception() {
     const { words } = useShared(), work = useWork(), may = useMay(), net = useOffline();
     const [b, setB] = useState(EMPTY), [list, setList] = useState<Catalogue | null>(null), [at, setAt] = useState(0), [done, setDone] = useState<Bill | null>(null), [view, setView] = useState<number | null>(null), [more, setMore] = useState(false);
-    const [alike, setAlike] = useState<Person[] | null>(null), [practice, setPractice] = useState(false), [dialog, setDialog] = useState<'shift' | 'asks' | 'queue' | null>(null), [paper, setPaper] = useState<Paper | null>(null), [busy, run] = useBusy();
+    const [alike, setAlike] = useState<Person[] | null>(null), [practice, setPractice] = useState(() => { const p = sessionStorage.getItem('practice') === '1'; sessionStorage.removeItem('practice'); return p; }), [dialog, setDialog] = useState<'shift' | 'asks' | 'queue' | null>(null), [paper, setPaper] = useState<Paper | null>(null), [busy, run] = useBusy();
     const line = useRef<HTMLInputElement>(null), form = useRef<HTMLDivElement>(null), id = useRef(uuid());
     const set = (c: Partial<typeof EMPTY>) => setB((o) => ({ ...o, ...c }));
     const bills = useLoad<{ at: string; bills: Row[] }>(`bills?day=${isoDay()}`, 20), shift = useLoad<{ counter: string | null; open: { id: number; at: string; by: string; float: number } | null }>(may('shift') ? 'shift' : null);

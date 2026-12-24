@@ -36,7 +36,7 @@ class ReportController extends Controller
             ->filter(fn (Order $o) => ($me->isA('radiologist') ? Study::where('order_id', $o->id)->where('reader_id', $me->id)->exists() : ($o->test->kind === 'imaging' || $me->sees($o->test->dept))) && (! $o->test->secret || $this->seesSecret()));
         $critical = Critical::whereIn('order_id', $orders->pluck('id'))->where('state', '!=', 'told')->pluck('order_id')->flip();
 
-        return response()->json($orders->map(fn (Order $o) => ['id' => $o->id, 'state' => $o->state, 'test' => $o->test->name, 'code' => $o->test->code, 'dept' => $o->test->dept, 'patient' => $o->patient->name, 'age' => $o->patient->age(), 'sex' => $o->patient->sex, 'bill' => $o->bill->no, 'urgent' => $o->urgent,
+        return response()->json($orders->map(fn (Order $o) => ['id' => $o->id, 'state' => $o->state, 'test' => $o->test->name, 'code' => $o->test->code, 'dept' => $o->test->dept, 'patient' => $o->patient->name, 'age' => $o->patient->age(), 'sex' => $o->patient->sex, 'bill' => $o->bill->no, 'practice' => $o->bill->practice, 'urgent' => $o->urgent,
             'critical' => isset($critical[$o->id]), 'late' => $o->promised_at?->isPast() ?? false, 'promised_at' => $o->promised_at?->toIso8601String(), 'own' => $o->entered_by === $me->id])->sortBy(fn ($o) => [$o['critical'] ? 0 : 1, $o['urgent'] ? 0 : 1, $o['late'] ? 0 : 1, $o['id']])->values());
     }
 

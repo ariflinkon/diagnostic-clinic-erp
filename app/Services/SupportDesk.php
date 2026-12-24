@@ -43,6 +43,14 @@ final class SupportDesk
         }
     }
 
+    /** The number an administrator set, as WhatsApp wants it. Null when none is set, and then no page speaks of it. */
+    public static function phone(): ?string
+    {
+        $phone = preg_replace('/\D/', '', (string) (Platform::get('settings')['support_phone'] ?? ''));
+
+        return $phone === '' ? null : (str_starts_with($phone, '0') ? '88'.$phone : $phone);
+    }
+
     /** @return array<string, mixed> for the owner */
     public static function show(): array
     {

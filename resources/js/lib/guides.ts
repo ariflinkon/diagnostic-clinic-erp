@@ -62,4 +62,14 @@ export const GUIDES: Record<string, () => Guide> = {
         steps: [t('প্রতিটি লাইসেন্স মেয়াদসহ লিখুন, কাগজের ছবি দিন।', 'Write every licence with its end and add the paper.'), t('পরিদর্শক এলে "ফাইল তৈরি করুন" চাপুন।', 'When an inspector comes press "Make the file".'), t('কোন রোগ জানাতে হয় একবার বেছে দিন, এরপর প্রতিদিন তালিকা দেখুন।', 'Choose the diseases once, then look at the list each day.')],
         stuck: [[t('রোগী তথ্য মুছতে বললে?', 'A patient asks to erase?'), t('"রোগীর অনুরোধ"-এ লিখুন। কী মোছা যায় আর কী রাখতে হয় সেখানেই বলা আছে।', 'Write it under "What patients ask". It says what can go and what must stay.')]],
     }),
+    owner: () => ({
+        title: t('আজকের পাতা', 'The page of today'), why: t('সকালে এক নজরে: টাকা, আটকে থাকা কাজ, আর আজ কোন কোনটি দেখা দরকার।', 'One look in the morning: money, work that is stuck, and what needs you today.'),
+        steps: [t('বড় সংখ্যাটি আজ হাতে আসা টাকা। পাশে বিল আর বাকি।', 'The large number is the money that came in today, with bills and dues beside it.'), t('"আজ যা দেখবেন" তালিকার লাইনে চাপলে ঠিক সেই জায়গায় যাবেন। তালিকা ফাঁকা থাকলে আজ কিছু করার নেই।', 'A line under "Look at today" takes you to the place. When it is empty nothing waits for you.'), t('"রিপোর্টের সময়" থেকে দেখুন কোন ধাপে দেরি হয়।', '"Time of reports" shows which step is slow.'), t('রাতে "দিনের হিসাব শেয়ার" চেপে নিজেকে বা অংশীদারকে WhatsApp-এ পাঠান। তাতে কোনো রোগীর নাম থাকে না।', 'At night share the day on WhatsApp. It has no name of a patient.')],
+        stuck: [[t('সংখ্যা মিলছে না?', 'A number looks wrong?'), t('"হিসাব" ডেস্কে "যা জিজ্ঞেস করার" দেখুন। সেখানে বড় ছাড়, বাতিল আর ফেরত এক তালিকায়।', 'Open "Worth asking" at the money desk: large discounts, cancellations and refunds in one list.')]],
+    }),
+    quality: () => ({
+        title: t('মান', 'Quality'), why: t('প্রতি মাসে কত নমুনা বাতিল, কত রিপোর্ট সংশোধন, আর কন্ট্রোল কেমন চলছে।', 'Rejected samples, corrected reports and controls, month by month.'),
+        steps: [t('রেখা ওপরে উঠলে সেই মাসের কারণ খুঁজুন।', 'When a line rises look for the reason in that month.'), t('নমুনা বাতিলের কারণ দেখুন: জমাট বা ভাঙা বেশি হলে রক্ত নেওয়ার নিয়ম আবার শেখান।', 'Read why samples were rejected: many clotted or broken ones mean teaching the taking of blood again.'), t('কী বদলালেন তা "অভিযোগ ও ভুলের খাতা"-য় লিখে রাখুন।', 'Note what you changed in the book of complaints and mistakes.')],
+        stuck: [[t('রেখা ফাঁকা?', 'No line?'), t('ওই মাসে কাজ না হলে রেখা থাকে না।', 'A month without work has none.')]],
+    }),
 };

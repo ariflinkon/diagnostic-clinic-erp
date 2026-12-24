@@ -1,9 +1,11 @@
+import { keep } from './cover';
 import { usePage } from '@inertiajs/react';
 
 export type Desk = { key: string; name: string; name_en: string };
 export type Work = {
     me: { id: number; name: string; roles: string[]; may: string[]; has_pin: boolean; discount_limit: string };
     org: { id: number; name: string; kind: string; demo: boolean; share: boolean; lock_minutes: number; home: boolean; referral: boolean; steps: number; setup_done: boolean };
+    support: string | null;
     counter: { id: number; letter: string; name: string; next_bill: number; branch_id: number } | null;
     desks: Desk[];
     access: { state: 'active' | 'grace' | 'ended' | 'none'; ends_at: number | null; trial: boolean; plan: string | null; over: { used: number; limit: number } | null };
@@ -17,7 +19,7 @@ let base = '';
 export const remember = (p: Shared) => { locale = p.locale; base = p.base; };
 export const lang = () => locale;
 /** Both languages stand beside each other in the code, so none is forgotten. */
-export const t = (bn: string, en: string) => (locale === 'en' ? en : bn);
+export const t = (bn: string, en: string) => keep(locale === 'en' ? en : bn);
 export const url = (path: string) => `${base}/${path.replace(/^\//, '')}`;
 export const useShared = () => usePage().props as unknown as Shared;
 export const useWork = () => useShared().work;

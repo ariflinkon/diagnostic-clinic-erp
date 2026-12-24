@@ -7,6 +7,7 @@ use App\Services\Access;
 use App\Services\Channels;
 use App\Services\ReferralDesk;
 use App\Services\SampleDesk;
+use App\Services\SupportDesk;
 use App\Support\Brand;
 use App\Support\Desks;
 use App\Support\Roles;
@@ -33,7 +34,7 @@ class Shell extends Middleware
         return [
             'me' => ['id' => $me->id, 'name' => $me->name, 'roles' => $me->roles, 'may' => Roles::of($me), 'has_pin' => $me->pin !== null, 'discount_limit' => $me->discount_limit],
             'org' => ['id' => $org->id, 'name' => $org->name, 'kind' => $org->kind, 'demo' => $org->is_demo, 'share' => Channels::open($org, Channels::SHARE) && $org->setting('whatsapp_share'), 'lock_minutes' => $org->setting('lock_minutes'), 'home' => SampleDesk::homeAllowed(), 'referral' => ReferralDesk::on(now()->format('Y-m-d')), 'steps' => (int) $org->setting('steps'), 'setup_done' => $org->setup_done_at !== null],
-            'counter' => $counter?->only(['id', 'letter', 'name', 'next_bill', 'branch_id']), 'desks' => Desks::of($me, $org), 'access' => Access::of($org) + ['over' => $me->isA('owner') && ! $org->is_demo && ($size = Access::size($org))['limit'] !== null && $size['used'] > $size['limit'] ? $size : null],
+            'support' => SupportDesk::phone(), 'counter' => $counter?->only(['id', 'letter', 'name', 'next_bill', 'branch_id']), 'desks' => Desks::of($me, $org), 'access' => Access::of($org) + ['over' => $me->isA('owner') && ! $org->is_demo && ($size = Access::size($org))['limit'] !== null && $size['used'] > $size['limit'] ? $size : null],
         ];
     }
 

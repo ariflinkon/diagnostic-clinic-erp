@@ -141,7 +141,7 @@ final class Overview
     public function quality(): array
     {
         $start = CarbonImmutable::now()->startOfMonth()->subMonths(11);
-        $per = fn (string $table, string $column, string $sum) => DB::table($table)->where('org_id', Tenant::id())->where($column, '>=', $start)->groupBy('m')->selectRaw("date_format($column, '%Y-%m') as m, $sum")->get()->keyBy('m');
+        $per = fn (string $table, string $column, string $sum) => DB::table($table)->where('org_id', Tenant::id())->when(in_array($table, ['samples', 'reports'], true), fn ($q) => $q->whereNotIn('bill_id', Bill::where('practice', true)->select('id')))->where($column, '>=', $start)->groupBy('m')->selectRaw("date_format($column, '%Y-%m') as m, $sum")->get()->keyBy('m');
         $samples = $per('samples', 'taken_at', 'count(*) as n, sum(case when rejected_at is not null then 1 else 0 end) as x');
         $reports = $per('reports', 'approved_at', "count(*) as n, sum(case when state = 'corrected' then 1 else 0 end) as x");
         $runs = $per('control_runs', 'run_at', "count(*) as n, sum(case when verdict = 'rejected' then 1 else 0 end) as x");
