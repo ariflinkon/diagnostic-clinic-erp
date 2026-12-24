@@ -12,6 +12,7 @@ use App\Models\Sample;
 use App\Support\Series;
 use App\Support\Tenant;
 use App\Support\Trail;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 final class SampleDesk
@@ -31,7 +32,7 @@ final class SampleDesk
         }
 
         // Without internet the step arrives later, with the time at which it was done.
-        $time = $at === null ? now() : \Carbon\CarbonImmutable::parse($at)->setTimezone(config('app.timezone'));
+        $time = $at === null ? now() : CarbonImmutable::parse($at)->setTimezone(config('app.timezone'));
         if ($time->isFuture() || $time->lt(now()->subDay()) || $time->lt($sample->created_at)) {
             $time = $time->isFuture() || $time->lt(now()->subDay()) ? now() : $sample->created_at;
         }

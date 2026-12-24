@@ -1,11 +1,12 @@
 import { router } from '@inertiajs/react';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { api, useLoad } from '../lib/api';
-import { day, digits, en, money, t, url, useMay, useShared } from '../lib/base';
+import { clock, day, digits, en, money, t, url, useMay, useShared } from '../lib/base';
 import { known, listen, useKeys } from '../lib/keys';
 import { answer, load, send, useOffline, wipe, watch, waiting } from '../lib/offline';
 import { Icon } from './icon';
 import { SamplePath, type Way } from './path';
+import { Things } from './things';
 import { Dialog, fail, Form, Notices, SetPin, State, useBusy } from './ui';
 
 type Found = { id: number; no: string; patient: { name: string; age: string; phone: string | null }; due: number; day: string; promised_at: string | null; tests: ({ id: number; name: string } & Way)[] };
@@ -56,6 +57,13 @@ function Lock({ open }: { open: () => void }) {
     );
 }
 
+/** One's own work day. Nobody presses it for somebody else. */
+function Here() {
+    const got = useLoad<{ in: string | null; out: string | null }>('money/here'), [busy, run] = useBusy(), d = got.data;
+    if (!d) return null;
+    return <button className="can" disabled={busy || !!d.out} onClick={() => run(async () => got.set(await api('money/here', {})))}><Icon name="clock" />{!d.in ? t('কাজ শুরু', 'Start work') : <span className="num">{!d.out && t('কাজ শেষ', 'End work') + ' · '}{t('শুরু', 'from')} {clock(d.in)}{d.out && `, ${t('শেষ', 'until')} ${clock(d.out)}`}</span>}</button>;
+}
+
 function Waiting({ close }: { close: () => void }) {
     const { jobs, running } = useOffline();
     return (
@@ -90,7 +98,7 @@ export function theme(next?: string) {
 
 export function Shell({ desk, children, title, right }: { desk?: string; children: ReactNode; title?: string; right?: ReactNode }) {
     const { brand, work, locale, locked } = useShared(), may = useMay();
-    const [open, set] = useState<'find' | 'help' | 'waiting' | 'pin' | 'me' | null>(null), [shut, setShut] = useState(locked), [mode, setMode] = useState(theme);
+    const [open, set] = useState<'find' | 'help' | 'waiting' | 'pin' | 'me' | 'wrong' | null>(null), [shut, setShut] = useState(locked), [mode, setMode] = useState(theme);
     const net = useOffline(), last = useRef(Date.now());
     const lock = () => { work.me.has_pin ? api('lock', {}).then((r) => r.locked && setShut(true)).catch(fail) : set('pin'); };
     useEffect(() => { void load(work.org.id).then(() => send()); const a = listen(), b = watch(); const l = () => setShut(true); addEventListener('locked', l); return () => { a(); b(); removeEventListener('locked', l); }; }, [work.org.id]);
@@ -135,15 +143,18 @@ export function Shell({ desk, children, title, right }: { desk?: string; childre
                 <Dialog title={work.me.name} close={() => set(null)}>
                     <p className="mb-3 text-soft">{work.org.name}</p>
                     <div className="grid gap-2">
+                        <Here />
                         <button className="can" onClick={() => { set(null); lock(); }}><Icon name="lock-simple" />{t('তালা দিন বা কর্মী বদলান', 'Lock or change person')}</button>
                         <button className="can" onClick={() => set('pin')}><Icon name="signature" />{work.me.has_pin ? t('PIN বদলান', 'Change PIN') : t('PIN বসান', 'Set a PIN')}</button>
                         <button className="can" onClick={() => api('locale', { locale: locale === 'bn' ? 'en' : 'bn' }).then(() => location.reload()).catch(fail)}><Icon name="translate" />{locale === 'bn' ? 'English' : 'বাংলা'}</button>
                         <div className="flex gap-2" role="group" aria-label={t('আলো', 'Light')}>{[['light', 'sun', t('হালকা', 'Light')], ['dark', 'moon', t('গাঢ়', 'Dark')], ['auto', 'monitor', t('কম্পিউটারের মতো', 'As the computer')]].map(([k, icon, name]) => <button key={k} className={`can flex-1 ${mode === k ? 'pick' : ''}`} aria-pressed={mode === k} onClick={() => setMode(theme(k))}><Icon name={icon} />{name}</button>)}</div>
                         {(may('settings') || may('staff') || may('range.propose') || may('imaging.write') || may('qc.manage') || may('machine.manage')) && <a className="can" href={url('settings')}><Icon name="gear-six" />{t('সেটিংস', 'Settings')}</a>}
+                        {(may('critical') || may('bill.create')) && <button className="can" onClick={() => set('wrong')}><Icon name="warning" />{t('ভুল বা অভিযোগ লিখুন', 'Write down a mistake or complaint')}</button>}
                         <button className="can" onClick={leave}><Icon name="sign-out" />{t('বের হোন', 'Sign out')}</button>
                     </div>
                 </Dialog>
             )}
+            {open === 'wrong' && <Dialog wide title={t('অভিযোগ ও ভুলের খাতা', 'Complaints and mistakes')} close={() => set(null)}><Things name="incidents" hint={t('কার দোষ তা নয়, কী হয়েছিল আর কী বদলানো হলো তা লিখুন।', 'Not whose fault it was, but what happened and what was changed.')} /></Dialog>}
             {shut && <Lock open={() => { last.current = Date.now(); setShut(false); }} />}
             <Notices />
         </div>

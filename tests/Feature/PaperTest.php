@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Models\Report;
+use App\Models\Test;
 use App\Services\Paper;
+use App\Services\PriceList;
 use App\Services\ReportDesk;
 use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -37,16 +39,16 @@ class PaperTest extends TestCase
         $this->range('HGB', 'cbc', ['low' => '12', 'high' => '16', 'crit_low' => '7']);
         $this->range('WBC', 'cbc', ['low' => '4', 'high' => '11']);
         $this->range('PLT', 'cbc', ['low' => '150', 'high' => '450']);
-        $codes = \App\Models\Test::where('kind', 'lab')->where('double_entry', false)->orderBy('sort')->limit(15)->pluck('code')->all();
+        $codes = Test::where('kind', 'lab')->where('double_entry', false)->orderBy('sort')->limit(15)->pluck('code')->all();
         foreach ($codes as $code) {
-            \App\Services\PriceList::set('test', $this->testRow($code)->id, 10000);
+            PriceList::set('test', $this->oneTest($code)->id, 10000);
         }
         $bill = $this->bill($codes, ['discount_reason' => null]);
         $this->as($signer);
         $this->receive($bill);
         $values = ['HGB' => '6.4', 'WBC' => '14.20', 'RBC' => '3.10', 'HCT' => '20.1', 'PLT' => '210'];
         foreach ($codes as $code) {
-            $mine = $this->testRow($code)->fields()->whereNull('formula')->get()->mapWithKeys(fn ($f) => [$f->code => $code === 'cbc' && isset($values[$f->code]) ? $values[$f->code] : ($f->kind === 'number' ? '10' : ($f->kind === 'choice' ? $f->choices[0] : self::WORDS))])->all();
+            $mine = $this->oneTest($code)->fields()->whereNull('formula')->get()->mapWithKeys(fn ($f) => [$f->code => $code === 'cbc' && isset($values[$f->code]) ? $values[$f->code] : ($f->kind === 'number' ? '10' : ($f->kind === 'choice' ? $f->choices[0] : self::WORDS))])->all();
             $this->verified($bill, $code, $mine);
             app(ReportDesk::class)->approve($this->order($bill, $code), self::PIN, comment: self::WORDS);
         }

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Domain\Digits;
 use App\Domain\Phone;
 use App\Exceptions\Refused;
+use App\Models\Event;
 use App\Models\Patient;
 use App\Support\Search;
 use App\Support\Series;
@@ -108,7 +109,7 @@ final class PatientDesk
     public function separate(Patient $away): void
     {
         DB::transaction(function () use ($away) {
-            $last = \App\Models\Event::where('subject_type', 'patients')->where('subject_id', $away->id)->where('what', 'merged')->latest('id')->first();
+            $last = Event::where('subject_type', 'patients')->where('subject_id', $away->id)->where('what', 'merged')->latest('id')->first();
             if ($away->merged_into === null || $last === null) {
                 throw new Refused('এই রোগী কারও সঙ্গে জোড়া নেই।', 'MERGE');
             }

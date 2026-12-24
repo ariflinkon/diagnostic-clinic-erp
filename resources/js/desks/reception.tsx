@@ -19,7 +19,7 @@ export type Bill = {
 };
 type Row = { id: number; no: string; patient: string; net: number; due: number; state: string; urgent: boolean; promised_at: string | null; ready: number; tests: number; at: string };
 export const WAYS: Record<string, () => string> = { cash: () => t('নগদ', 'Cash'), bkash: () => 'bKash', nagad: () => 'Nagad', card: () => t('কার্ড', 'Card'), bank: () => t('ব্যাংক', 'Bank') };
-const EMPTY = { text: '', patient: null as Person | null, name: '', age: '', sex: '', address: '', fresh: false, discount: '', dept: '', reason: '', cash: '', way: 'cash', ref: '', second: '', way2: 'bkash', corporate: '', referrer: '', source: 'self', pregnant: '', night: false, consent: true, card: '', visit: null as number | null };
+const EMPTY = { text: '', patient: null as Person | null, name: '', age: '', sex: '', address: '', fresh: false, discount: '', dept: '', reason: '', cash: '', way: 'cash', ref: '', second: '', way2: 'bkash', corporate: '', referrer: '', gift: false, source: 'self', pregnant: '', night: false, consent: true, card: '', visit: null as number | null };
 
 /** The printed slip, growing while the line is typed. */
 function Slip({ children }: { children: ReactNode }) { return <div className="slip px-5 pt-4 pb-6">{children}</div>; }
@@ -45,13 +45,17 @@ export function Reception() {
     const offers = useMemo(() => (wordOpen ? suggest(typed, all) : []), [typed, wordOpen, all]);
     useEffect(() => setAt(0), [typed]);
     const card = useLoad<{ percent: string; name: string }>(b.card.trim().length > 4 && net.net ? 'cards/' + encodeURIComponent(b.card.trim().toUpperCase()) : null);
+    const items = read_.found.map((i) => ({ type: i.type, id: i.id })), ask_ = b.gift && b.referrer && items.length ? JSON.stringify({ referrer_id: +b.referrer, items, price_list: b.corporate ? 'corporate' : b.night ? 'night' : 'general', corporate_id: b.corporate ? +b.corporate : null }) : '';
+    const [gift, setGift] = useState<number | null>(null);
+    useEffect(() => { setGift(null); if (!ask_) return; let on = true; api<{ amount: number }>('gift', JSON.parse(ask_)).then((r) => on && setGift(r.amount)).catch((e) => { on && set({ gift: false }); fail(e); }); return () => { on = false; }; }, [ask_]);
     const sum = useMemo(() => {
+        if (b.gift && b.referrer) { const ds: Discount[] = gift ? [{ kind: 'amount', value: gift }] : []; return { ...total(lines(read_.found, all), ds), ds, bad: items.length > 0 && gift === null }; }
         if (b.card.trim()) { const ds: Discount[] = card.data ? [{ kind: 'percent', value: card.data.percent }] : []; return { ...total(lines(read_.found, all), ds), ds, bad: !card.data }; }
         const ds: Discount[] = [], raw = en(b.discount).trim();
         if (/^\d{1,3}(\.\d{1,2})?%$/.test(raw)) ds.push({ kind: 'percent', value: raw.slice(0, -1), ...(b.dept ? { dept: b.dept as any } : {}) });
         else if (raw && paisa(raw)) ds.push({ kind: 'amount', value: paisa(raw)!, ...(b.dept ? { dept: b.dept as any } : {}) });
         return { ...total(lines(read_.found, all), ds), ds, bad: raw !== '' && !ds.length };
-    }, [read_, all, b.discount, b.dept, b.card, card.data]);
+    }, [read_, all, b.discount, b.dept, b.card, card.data, b.gift, b.referrer, gift]);
     const wait = useMemo(() => promise(sum.lines, all, read_.urgent, list?.busy), [sum.lines, all, read_.urgent]);
     const glass = useMemo(() => tubes(sum.lines, all), [sum.lines, all]);
     const tests = new Map(all.filter((i) => i.type === 'test').map((i) => [i.id, i])), prep = [...new Set(sum.lines.flatMap((l) => l.own).map((i) => tests.get(i)?.prep).filter(Boolean))] as string[];
@@ -76,11 +80,12 @@ export function Reception() {
         if (read_.open.length) { line.current?.focus(); throw new Refusal(t(`"${read_.open.join(' ')}" চেনা যায়নি। ঠিক করুন বা মুছুন।`, `"${read_.open.join(' ')}" is not known. Correct or remove it.`), 'WORD', 422); }
         if (!b.patient && !b.name.trim()) { form.current?.querySelector<HTMLInputElement>('[data-name]')?.focus(); throw new Refusal(t('রোগীর নাম লিখুন।', 'Type the name of the patient.'), 'NAME', 422); }
         if (sum.bad && b.card.trim()) throw new Refusal(card.error?.message ?? t('কার্ডের নম্বর মেলেনি।', 'This card is not known.'), 'CARD', 422);
+        if (sum.bad && b.gift) throw new Refusal(t('ছাড়ের অঙ্ক আসছে, আবার চাপুন।', 'The discount is on its way, press again.'), 'GIFT', 422);
         if (sum.bad) throw new Refusal(t('ছাড় এভাবে লিখুন: 10% বা 100', 'Write the discount as 10% or 100'), 'DISCOUNT', 422);
         const payments = practice ? [] : [[b.way, cash, b.ref], [b.way2, second, '']].filter(([, n]) => (n as number) > 0).map(([method, amount, ref]) => ({ uuid: uuid(), method, amount, ref: ref || null }));
         const body: Record<string, any> = {
             uuid: id.current, ...(b.patient ? { patient_id: b.patient.id } : { patient: { name: b.name.trim(), phone: phone || null, sex: b.sex || null, ...(/[/-]/.test(b.age) ? { born_on: en(b.age).split(/[/-]/).map((x) => x.padStart(2, '0')).reverse().join('-') } : { age: en(b.age) || null }), address: b.address || null, consent: b.consent, new_for_sure: force } }),
-            items: read_.found.map((i) => ({ type: i.type, id: i.id })), discounts: sum.ds, discount_reason: b.reason || null, payments, urgent: read_.urgent, source: b.referrer ? 'doctor' : b.source, referrer_id: b.referrer ? +b.referrer : null, corporate_id: b.corporate ? +b.corporate : null,
+            items, fee_to_patient: b.gift && !!b.referrer, discounts: b.gift && b.referrer ? [] : sum.ds, discount_reason: b.reason || null, payments, urgent: read_.urgent, source: b.referrer ? 'doctor' : b.source, referrer_id: b.referrer ? +b.referrer : null, corporate_id: b.corporate ? +b.corporate : null,
             price_list: b.corporate ? 'corporate' : b.night ? 'night' : 'general', card: b.card.trim() || null, visit_id: b.visit, pregnant: b.pregnant === '' ? null : b.pregnant === 'y', expected_net: sum.net, practice,
         };
         try {
@@ -176,6 +181,7 @@ export function Reception() {
                         <Field label={t('কীভাবে', 'By')}>{(i) => <select id={i} className="in" value={b.way2} onChange={(e) => set({ way2: e.target.value })} {...f()}>{Object.entries(WAYS).map(([k, n]) => <option key={k} value={k}>{n()}</option>)}</select>}</Field>
                         <Field label={t('কোম্পানির রোগী', 'Company')}>{(i) => <select id={i} className="in" value={b.corporate} onChange={(e) => set({ corporate: e.target.value })} {...f()}><option value="">{t('না', 'No')}</option>{list?.corporates.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</Field>
                         <Field label={t('কে পাঠালেন', 'Sent by')}>{(i) => <select id={i} className="in" value={b.referrer} onChange={(e) => set({ referrer: e.target.value })} {...f()}><option value="">{t('নিজে এসেছেন', 'Came alone')}</option>{list?.referrers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>}</Field>
+                        {b.referrer && work.org.referral && <label className="flex items-center gap-2"><input type="checkbox" checked={b.gift} onChange={(e) => set({ gift: e.target.checked, discount: '', card: '' })} {...f()} />{t('রেফারেল ফি রোগীকে ছাড়', 'Give the referral fee to the patient')}</label>}
                         <Field label={t('গর্ভবতী কি না', 'Pregnant')}>{(i) => <select id={i} className="in" value={b.pregnant} onChange={(e) => set({ pregnant: e.target.value })} {...f()}><option value="">{t('জিজ্ঞেস করা হয়নি', 'Not asked')}</option><option value="y">{t('হ্যাঁ', 'Yes')}</option><option value="n">{t('না', 'No')}</option></select>}</Field>
                         <Field label={t('সদস্য কার্ড বা তহবিল', 'Member card or fund')} hint={card.data ? `${card.data.name} · ${digits(card.data.percent)}%` : undefined}>{(i) => <input id={i} className={field} value={b.card} onChange={(e) => set({ card: e.target.value })} {...f()} />}</Field>
                         <div className="col-span-2"><Field label={t('ঠিকানা', 'Address')}>{(i) => <input id={i} className="in" value={b.address} onChange={(e) => set({ address: e.target.value })} {...f()} />}</Field></div>

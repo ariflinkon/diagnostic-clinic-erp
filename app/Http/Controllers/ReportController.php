@@ -4,11 +4,13 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\Refused;
 use App\Models\Bill;
+use App\Models\Critical;
 use App\Models\Delivery;
 use App\Models\Member;
 use App\Models\Order;
 use App\Models\Report;
 use App\Models\Sample;
+use App\Models\Study;
 use App\Services\BillDesk;
 use App\Services\Paper;
 use App\Services\ReportDesk;
@@ -31,8 +33,8 @@ class ReportController extends Controller
         $me = Tenant::member();
         $two = (int) Tenant::org()->setting('steps') === 2;
         $orders = Order::with(['test', 'patient', 'bill', 'sample'])->whereIn('state', $two ? ['entered', 'verified'] : ['verified', 'entered'])->orderBy('id')->limit(300)->get()
-            ->filter(fn (Order $o) => ($me->isA('radiologist') ? \App\Models\Study::where('order_id', $o->id)->where('reader_id', $me->id)->exists() : ($o->test->kind === 'imaging' || $me->sees($o->test->dept))) && (! $o->test->secret || $this->seesSecret()));
-        $critical = \App\Models\Critical::whereIn('order_id', $orders->pluck('id'))->where('state', '!=', 'told')->pluck('order_id')->flip();
+            ->filter(fn (Order $o) => ($me->isA('radiologist') ? Study::where('order_id', $o->id)->where('reader_id', $me->id)->exists() : ($o->test->kind === 'imaging' || $me->sees($o->test->dept))) && (! $o->test->secret || $this->seesSecret()));
+        $critical = Critical::whereIn('order_id', $orders->pluck('id'))->where('state', '!=', 'told')->pluck('order_id')->flip();
 
         return response()->json($orders->map(fn (Order $o) => ['id' => $o->id, 'state' => $o->state, 'test' => $o->test->name, 'code' => $o->test->code, 'dept' => $o->test->dept, 'patient' => $o->patient->name, 'age' => $o->patient->age(), 'sex' => $o->patient->sex, 'bill' => $o->bill->no, 'urgent' => $o->urgent,
             'critical' => isset($critical[$o->id]), 'late' => $o->promised_at?->isPast() ?? false, 'promised_at' => $o->promised_at?->toIso8601String(), 'own' => $o->entered_by === $me->id])->sortBy(fn ($o) => [$o['critical'] ? 0 : 1, $o['urgent'] ? 0 : 1, $o['late'] ? 0 : 1, $o['id']])->values());
@@ -95,7 +97,7 @@ class ReportController extends Controller
         if ($order->test->secret && ! $this->seesSecret()) {
             throw new Refused('এই বিশেষ পরীক্ষা দেখার দায়িত্ব আপনাকে দেওয়া হয়নি।', 'SECRET', status: 403);
         }
-        if ($me->isA('radiologist') && ! $me->isA('signer') && ! \App\Models\Study::where('order_id', $order->id)->where('reader_id', $me->id)->exists()) {
+        if ($me->isA('radiologist') && ! $me->isA('signer') && ! Study::where('order_id', $order->id)->where('reader_id', $me->id)->exists()) {
             throw new Refused('এই কেস আপনাকে দেওয়া হয়নি।', 'NOT_YOURS', status: 403);
         }
     }
@@ -107,7 +109,7 @@ class ReportController extends Controller
     {
         $bill = Bill::with(['patient', 'orders.test', 'orders.sample'])->findOrFail($bill);
         $reports = Report::with('order.test')->where('bill_id', $bill->id)->orderBy('id')->get();
-        $told = \App\Models\Critical::whereIn('order_id', $bill->orders->pluck('id'))->pluck('order_id')->unique();
+        $told = Critical::whereIn('order_id', $bill->orders->pluck('id'))->pluck('order_id')->unique();
 
         return response()->json(['id' => $bill->id, 'no' => $bill->no, 'patient' => $bill->patient->brief(), 'due' => $bill->due(), 'net' => $bill->net,
             // A dangerous result is never held back because money is owed.

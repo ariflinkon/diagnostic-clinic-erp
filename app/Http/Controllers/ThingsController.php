@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Domain\Digits;
+use App\Domain\FetalSex;
 use App\Domain\Number;
 use App\Domain\Phone;
 use App\Exceptions\Refused;
@@ -131,7 +132,7 @@ class ThingsController extends Controller
             return ['phone_hash' => $phone === null ? $row->phone_hash : Search::phone($phone), 'approved_by' => $me->id, 'code' => $row->code ?? strtoupper(substr(bin2hex(random_bytes(5)), 0, 8))];
         }
         if ($name === 'report_templates') {
-            $data['dept'] === 'usg' && ($words = \App\Domain\FetalSex::find(json_encode([$data['sections'], $data['phrases'] ?? []], JSON_UNESCAPED_UNICODE))) !== [] && throw new Refused('USG template-এ গর্ভের শিশুর লিঙ্গ রাখা যায় না: '.implode(', ', $words), 'FETAL_SEX');
+            $data['dept'] === 'usg' && ($words = FetalSex::find(json_encode([$data['sections'], $data['phrases'] ?? []], JSON_UNESCAPED_UNICODE))) !== [] && throw new Refused('USG template-এ গর্ভের শিশুর লিঙ্গ রাখা যায় না: '.implode(', ', $words), 'FETAL_SEX');
 
             return ['member_id' => $me->may('settings') ? $row->member_id : $me->id];
         }

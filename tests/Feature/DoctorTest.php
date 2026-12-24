@@ -4,8 +4,8 @@ namespace Tests\Feature;
 
 use App\Http\Controllers\SerialController;
 use App\Models\Card;
+use App\Models\Corporate;
 use App\Models\Counter;
-use App\Models\Culture;
 use App\Models\Doctor;
 use App\Models\Earning;
 use App\Models\Member;
@@ -14,12 +14,12 @@ use App\Models\Patient;
 use App\Models\ReportTemplate;
 use App\Models\Serial;
 use App\Models\Study;
-use App\Models\Visit;
 use App\Services\BillDesk;
 use App\Services\DoctorDesk;
 use App\Services\ImagingDesk;
 use App\Services\Ledger;
 use App\Services\PatientDesk;
+use App\Services\PriceList;
 use App\Services\ReportDesk;
 use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -66,7 +66,7 @@ class DoctorTest extends TestCase
         $this->assertSame(['new', 80000, 1], [$s->kind, $s->fee, $s->no]);
         $this->refused('AGAIN', fn () => $this->serial($d, $p));
 
-        $bill = app(BillDesk::class)->create(Counter::firstOrFail(), ['uuid' => (string) Str::uuid(), 'patient_id' => $p->id, 'items' => [['type' => 'fee', 'id' => $s->id], ['type' => 'test', 'id' => $this->testRow('cbc')->id]]]);
+        $bill = app(BillDesk::class)->create(Counter::firstOrFail(), ['uuid' => (string) Str::uuid(), 'patient_id' => $p->id, 'items' => [['type' => 'fee', 'id' => $s->id], ['type' => 'test', 'id' => $this->oneTest('cbc')->id]]]);
         $this->assertSame(120000, $bill->net);
         $this->assertSame(-80000, Ledger::balance('4020'));
         $this->refused('FEE_TAKEN', fn () => app(BillDesk::class)->create(Counter::firstOrFail(), ['uuid' => (string) Str::uuid(), 'patient_id' => $p->id, 'items' => [['type' => 'fee', 'id' => $s->id]]]));
@@ -111,7 +111,7 @@ class DoctorTest extends TestCase
         $s = $this->serial($d, $p);
         $this->withSession(['org_id' => $org->id])->actingAs($other->member->user)->postJson("/api/visits/open/{$s->id}")->assertForbidden()->assertJsonPath('reason', 'NOT_YOURS');
         $visit = $this->actingAs($d->member->user)->postJson("/api/visits/open/{$s->id}")->assertOk()->json('id');
-        $body = ['medicines' => [['name' => 'Napa 500 mg', 'dose' => '১+০+১', 'days' => '5'], ['name' => 'Tab. Napa', 'dose' => ''], ['name' => 'Penicillin V']], 'test_ids' => [$this->testRow('cbc')->id], 'finish' => true];
+        $body = ['medicines' => [['name' => 'Napa 500 mg', 'dose' => '১+০+১', 'days' => '5'], ['name' => 'Tab. Napa', 'dose' => ''], ['name' => 'Penicillin V']], 'test_ids' => [$this->oneTest('cbc')->id], 'finish' => true];
         $warnings = $this->postJson("/api/visits/$visit", $body)->assertOk()->json('warnings');
         $this->assertCount(2, $warnings);
         $this->assertStringContainsString('একই ওষুধ', $warnings[0]);
@@ -149,7 +149,7 @@ class DoctorTest extends TestCase
         $this->org();
         $this->as($signer = $this->signer(['sees_secret' => false]));
         $this->as(Member::firstOrFail());
-        \App\Services\PriceList::set('test', $this->testRow('xr-chest')->id, 50000);
+        PriceList::set('test', $this->oneTest('xr-chest')->id, 50000);
         $xray = Study::where('order_id', $this->order($this->bill(['xr-chest']), 'xr-chest')->id)->firstOrFail();
         $this->refused('ASK_PREGNANCY', fn () => app(ImagingDesk::class)->take($xray, []));
         $this->refused('PREGNANT', fn () => app(ImagingDesk::class)->take($xray, ['pregnancy_asked' => true, 'pregnant' => true]));
@@ -157,7 +157,7 @@ class DoctorTest extends TestCase
         $this->assertSame('received', $xray->order->refresh()->state);
 
         $this->as($signer);
-        $this->testRow('usg-wa')->update(['reader_fee' => 30000]);
+        $this->oneTest('usg-wa')->update(['reader_fee' => 30000]);
         $order = $this->written('usg-wa', [['title' => 'Liver', 'text' => 'Size {LIVER} cm.']]);
         $this->assertSame(['MEASURE'], array_column(app(ReportDesk::class)->problems($order), 'reason'));
         app(ImagingDesk::class)->write(Study::where('order_id', $order->id)->first(), ['sections' => [['title' => 'Liver', 'text' => 'Size {LIVER} cm.']], 'measures' => ['LIVER' => '14.2']]);
@@ -202,7 +202,7 @@ class DoctorTest extends TestCase
     public function test_an_interim_culture_becomes_final_without_being_a_correction(): void
     {
         $org = $this->org();
-        \App\Services\PriceList::set('test', $this->testRow('ucs')->id, 80000);
+        PriceList::set('test', $this->oneTest('ucs')->id, 80000);
         $this->as($signer = $this->signer());
         $bill = $this->bill(['ucs']);
         $this->receive($bill);
@@ -224,7 +224,7 @@ class DoctorTest extends TestCase
     public function test_tissue_numbers_cards_companies_and_homes(): void
     {
         $org = $this->org();
-        \App\Services\PriceList::set('test', $this->testRow('histo')->id, 150000);
+        PriceList::set('test', $this->oneTest('histo')->id, 150000);
         $owner = Member::firstOrFail();
         $bill = $this->bill(['histo']);
         $order = $this->order($bill, 'histo');
@@ -239,7 +239,7 @@ class DoctorTest extends TestCase
         $this->refused('CARD', fn () => $this->bill(['cbc'], ['card' => 'NONE']));
 
         $this->as($owner);
-        $firm = \App\Models\Corporate::create(['name' => 'বানানো কোম্পানি', 'credit_limit' => 0, 'active' => true]);
+        $firm = Corporate::create(['name' => 'বানানো কোম্পানি', 'credit_limit' => 0, 'active' => true]);
         $one = $this->bill(['cbc'], ['corporate_id' => $firm->id]);
         $two = $this->bill(['cre'], ['corporate_id' => $firm->id]);
         $http = $this->actingAs($owner->user);

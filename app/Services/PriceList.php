@@ -6,7 +6,7 @@ use App\Models\Panel;
 use App\Models\Price;
 use App\Models\Rule;
 use App\Models\Test;
-use App\Support\Tenant;
+use App\Support\Catalogue;
 
 final class PriceList
 {
@@ -60,6 +60,6 @@ final class PriceList
     /** The list that hangs on the wall: names and today's prices by department. Special tests are left to the desk. @return array<string, list<array{name: string, price: int}>> */
     public static function board(?int $branch = null): array
     {
-        return collect(self::catalogue($branch))->filter(fn ($i) => $i['price'] !== null && ! ($i['secret'] ?? false))->groupBy(fn ($i) => $i['type'] === 'panel' ? 'প্যানেল ও প্যাকেজ' : (\App\Support\Catalogue::DEPTS[$i['dept']] ?? $i['dept']))->map(fn ($g) => $g->map(fn ($i) => ['name' => $i['name'], 'price' => $i['price']])->values()->all())->all();
+        return collect(self::catalogue($branch))->filter(fn ($i) => $i['price'] !== null && ! ($i['secret'] ?? false))->groupBy(fn ($i) => $i['type'] === 'panel' ? 'প্যানেল ও প্যাকেজ' : (Catalogue::DEPTS[$i['dept']] ?? $i['dept']))->map(fn ($g) => $g->map(fn ($i) => ['name' => $i['name'], 'price' => $i['price']])->values()->all())->all();
     }
 }

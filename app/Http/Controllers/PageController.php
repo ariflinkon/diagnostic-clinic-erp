@@ -2,8 +2,10 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Counter;
 use App\Models\Member;
 use App\Models\Org;
+use App\Services\SampleDesk;
 use App\Support\Catalogue;
 use App\Support\Desks;
 use App\Support\Tenant;
@@ -18,7 +20,7 @@ class PageController extends Controller
     /** Names used on every desk, so a page does not ask for them. */
     private function words(): array
     {
-        return ['depts' => Catalogue::DEPTS, 'tubes' => (Tenant::org()->setting('tubes') ?? []) + array_map(fn ($t) => ['name' => $t[0], 'colour' => $t[1]], Catalogue::TUBES), 'specimens' => Catalogue::SPECIMENS, 'reasons' => \App\Services\SampleDesk::REASONS];
+        return ['depts' => Catalogue::DEPTS, 'tubes' => (Tenant::org()->setting('tubes') ?? []) + array_map(fn ($t) => ['name' => $t[0], 'colour' => $t[1]], Catalogue::TUBES), 'specimens' => Catalogue::SPECIMENS, 'reasons' => SampleDesk::REASONS];
     }
 
     public function desk(string $desk): Response
@@ -59,7 +61,7 @@ class PageController extends Controller
         $request->session()->forget(['locked', 'pin_org']);
 
         $key = 'demo-'.hash_hmac('sha256', (string) $org->id, (string) config('app.key'));
-        \App\Models\Counter::withoutGlobalScope('org')->where('org_id', $org->id)->orderBy('id')->limit(1)->update(['device_hash' => hash('sha256', $key)]);
+        Counter::withoutGlobalScope('org')->where('org_id', $org->id)->orderBy('id')->limit(1)->update(['device_hash' => hash('sha256', $key)]);
 
         return redirect()->route('home')->withCookie(cookie('counter', $key, 60 * 24, $request->getBasePath() ?: '/', null, $request->isSecure(), true, false, 'lax'));
     }

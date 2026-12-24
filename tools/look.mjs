@@ -7,6 +7,7 @@ export const PAGES = [
     ['reception', 'reception', '/desk/reception'], ['samples', 'technologist', '/desk/samples'], ['lab', 'technologist', '/desk/lab'], ['sign', 'signer', '/desk/sign'], ['delivery', 'reception', '/desk/delivery'],
     ['imaging', 'radiologist', '/desk/imaging'], ['serials', 'reception', '/desk/serials'],
     ['doctor', 'doctor', '/desk/doctor', async (p) => { await p.locator('nav button.row').first().click(); await p.waitForTimeout(700); }],
+    ['stock', 'owner', '/desk/stock'], ['stock-match', 'owner', '/desk/stock#match'], ['money', 'owner', '/desk/money'], ['money-tests', 'owner', '/desk/money#tests'], ['money-staff', 'owner', '/desk/money#staff'], ['money-profit', 'owner', '/desk/money#profit'], ['money-sources', 'owner', '/desk/money#sources'], ['money-sheet', 'owner', '/desk/money#sheet'], ['money-odd', 'owner', '/desk/money#odd'], ['law', 'owner', '/desk/law'], ['law-views', 'owner', '/desk/law#views'], ['law-found', 'owner', '/desk/law#found'],
     ['settings', 'owner', '/settings'], ['learn', 'reception', '/learn'], ['setup', 'owner', '/setup'],
 ];
 mkdirSync(dir, { recursive: true });

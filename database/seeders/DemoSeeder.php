@@ -3,26 +3,39 @@
 namespace Database\Seeders;
 
 use App\Domain\Digits;
+use App\Models\Attendance;
 use App\Models\Bill;
+use App\Models\Branch;
+use App\Models\Contract;
 use App\Models\Control;
 use App\Models\Counter;
 use App\Models\Critical;
 use App\Models\Doctor;
+use App\Models\Item;
 use App\Models\Licence;
 use App\Models\Machine;
 use App\Models\Member;
 use App\Models\Order;
 use App\Models\Org;
+use App\Models\Panel;
+use App\Models\Partner;
+use App\Models\Patient;
+use App\Models\Payment;
 use App\Models\Range;
 use App\Models\Referrer;
 use App\Models\Report;
 use App\Models\ReportTemplate;
 use App\Models\Serial;
+use App\Models\StaffJob;
 use App\Models\Study;
+use App\Models\Supplier;
 use App\Models\Test;
 use App\Models\TestField;
+use App\Models\TestItem;
 use App\Models\User;
+use App\Models\Waste;
 use App\Services\BillDesk;
+use App\Services\Books;
 use App\Services\CriticalDesk;
 use App\Services\DoctorDesk;
 use App\Services\ImagingDesk;
@@ -35,11 +48,13 @@ use App\Services\QcDesk;
 use App\Services\ReportDesk;
 use App\Services\SampleDesk;
 use App\Services\ShiftDesk;
+use App\Services\StockDesk;
 use App\Support\Catalogue;
 use App\Support\Tenant;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
@@ -67,6 +82,14 @@ class DemoSeeder extends Seeder
         'elec.NA' => ['135', '145', '120', '160', 139, 3], 'elec.K' => ['3.5', '5.1', '2.8', '6.2', 4.2, 0.4], 'elec.CL' => ['98', '107', null, null, 102, 2.5], 'elec.HCO3' => ['22', '29', null, null, 25, 1.8], 'esr.ESR' => ['0', '20', null, null, 18, 10], 'hb.HGB' => ['12.0', '16.0', '7.0', '20.0', 12.6, 1.5],
     ];
 
+    /** name, kind, unit, temperature, what one test uses */
+    private const SHELF = [
+        ['CBC reagent (demo)', 'reagent', 'test', '15-30°C', ['cbc' => 1, 'hb' => 1]], ['Creatinine kit (demo)', 'reagent', 'test', '2-8°C', ['cre' => 1]], ['Glucose kit (demo)', 'reagent', 'test', '2-8°C', ['fbs' => 1, '2hpp' => 1, 'rbs' => 1]], ['HbA1c cartridge (demo)', 'reagent', 'test', '2-8°C', ['a1c' => 1]], ['Lipid kit (demo)', 'reagent', 'test', '2-8°C', ['lip' => 1]],
+        ['ALT/AST kit (demo)', 'reagent', 'test', '2-8°C', ['alt' => 1, 'ast' => 1]], ['TSH kit (demo)', 'reagent', 'test', '2-8°C', ['tsh' => 1]], ['Dengue NS1 device (demo)', 'reagent', 'test', '2-30°C', ['ns1' => 1]], ['Electrolyte pack (demo)', 'reagent', 'test', '15-30°C', ['elec' => 1]], ['Blood tube (demo)', 'supply', 'pcs', null, ['cbc' => 1, 'cre' => 1, 'fbs' => 1, 'lip' => 1, 'tsh' => 1, 'elec' => 1]], ['X-ray film 14x17 (demo)', 'supply', 'pcs', null, ['xr-chest' => 1]],
+    ];
+
+    private CarbonImmutable $now;
+
     protected array $tests = [];
 
     protected array $people = [];
@@ -78,14 +101,16 @@ class DemoSeeder extends Seeder
         mt_srand(2026);
         config(['hashing.bcrypt.rounds' => 4, 'hashing.argon.memory' => 1024, 'hashing.argon.time' => 1]);
         app()->forgetInstance('hash');
-        \Illuminate\Support\Facades\Hash::clearResolvedInstances();
+        Hash::clearResolvedInstances();
         $real = CarbonImmutable::now();
+        $this->now = $real;
         $days = max(3, (int) env('DEMO_DAYS', 365));
         foreach ([['diagnostic', 'শাপলা ডায়াগনস্টিক (ডেমো)', 'Shapla Diagnostic (Demo)'], ['chamber', 'কদম চেম্বার (ডেমো)', 'Kadam Chamber (Demo)'], ['both', 'শিমুল ক্লিনিক ও ডায়াগনস্টিক (ডেমো)', 'Shimul Clinic & Diagnostic (Demo)']] as $i => [$kind, $name, $en]) {
             Carbon::setTestNow($real->subDays($days + 1)->setTime(8, 0));
             CarbonImmutable::setTestNow(Carbon::getTestNow());
             $org = $this->organisation($i + 1, $kind, $name, $en);
             for ($d = $days; $d >= 0; $d--) {
+                $this->office($org, $real->subDays($d), $d, $d === $days);
                 $this->day($org, $real->subDays($d), $d, $real);
             }
             Tenant::leave();
@@ -110,7 +135,7 @@ class DemoSeeder extends Seeder
         $me = Member::firstOrFail();
         Tenant::enter($org, $me);
         Pins::set($me, self::PIN);
-        \App\Models\Branch::first()->update(['licence_address' => 'বানানো সড়ক, নমুনা শহর', 'address' => 'বানানো সড়ক, নমুনা শহর']);
+        Branch::first()->update(['licence_address' => 'বানানো সড়ক, নমুনা শহর', 'address' => 'বানানো সড়ক, নমুনা শহর']);
         $this->people = ['owner' => $me];
         $roles = [['manager', 'ডেমো ম্যানেজার', []], ['reception', 'ডেমো রিসেপশন', ['discount_limit' => '10']], ['accountant', 'ডেমো হিসাবরক্ষক', []], ['store', 'ডেমো স্টোর', []]];
         $lab = [['technologist', 'ডেমো টেকনোলজিস্ট', ['title' => 'Medical Technologist (demo)']], ['signer', 'ডেমো প্যাথলজিস্ট', ['qualified' => true, 'bmdc_no' => 'DEMO-0001', 'bmdc_until' => now()->addYears(3)->format('Y-m-d'), 'title' => 'Consultant Pathologist (demo)', 'degrees' => 'MBBS, demo only', 'sees_secret' => true, 'on_licence' => true]],
@@ -141,7 +166,7 @@ class DemoSeeder extends Seeder
         foreach ($this->tests as $code => $test) {
             PriceList::set('test', $test->id, (self::PRICES[$code] ?? 500) * 100);
         }
-        foreach (\App\Models\Panel::all() as $panel) {
+        foreach (Panel::all() as $panel) {
             PriceList::set('panel', $panel->id, (int) round(collect($panel->test_ids)->sum(fn ($id) => PriceList::of('test', $id) ?? 0) * 0.9 / 5000) * 5000);
         }
         foreach (self::SAMPLE as $key => [$low, $high, $cl, $ch]) {
@@ -163,9 +188,73 @@ class DemoSeeder extends Seeder
         foreach (array_filter($this->people, fn ($m, $k) => preg_match('/^doctor\d+$/', (string) $k), ARRAY_FILTER_USE_BOTH) as $i => $m) {
             Doctor::create(['member_id' => $m->id, 'speciality' => $m->title, 'fee_new' => 80000, 'fee_old' => 50000, 'fee_report' => 20000, 'old_days' => 30, 'centre_percent' => '20', 'tax_percent' => '10', 'minutes' => 10, 'daily_limit' => 60, 'hours' => $hours, 'away' => [], 'online' => true, 'active' => true,
                 'own' => ['pad' => ['mode' => 'plain', 'size' => 'A4', 'top' => 45, 'bottom' => 20, 'left' => 12, 'right' => 12, 'head' => 'MBBS (demo)', 'chamber' => 'বানানো সড়ক, নমুনা শহর'],
-                'medicines' => [['name' => 'Tab. Demo-A', 'dose' => '1+0+1', 'when' => 'খাওয়ার পরে', 'days' => '৭ দিন'], ['name' => 'Cap. Demo-B', 'dose' => '0+0+1', 'when' => 'খাওয়ার আগে', 'days' => '১৪ দিন'], ['name' => 'Syp. Demo-C', 'dose' => '1+1+1', 'when' => 'খাওয়ার পরে', 'days' => '৫ দিন']]]]);
+                    'medicines' => [['name' => 'Tab. Demo-A', 'dose' => '1+0+1', 'when' => 'খাওয়ার পরে', 'days' => '৭ দিন'], ['name' => 'Cap. Demo-B', 'dose' => '0+0+1', 'when' => 'খাওয়ার আগে', 'days' => '১৪ দিন'], ['name' => 'Syp. Demo-C', 'dose' => '1+1+1', 'when' => 'খাওয়ার পরে', 'days' => '৫ দিন']]]]);
         }
+        Partner::insert(array_map(fn ($p) => ['org_id' => $org->id, 'name' => $p[0], 'share' => $p[1], 'active' => true, 'created_at' => now(), 'updated_at' => now()], [['ডেমো অংশীদার এক', '60'], ['ডেমো অংশীদার দুই', '40']]));
+        app(Books::class)->partner(Partner::firstOrFail(), 'capital', 60000000, 'bank', (string) Str::uuid());
+        foreach (['manager' => 2800000, 'reception' => 1600000, 'accountant' => 2000000, 'store' => 1500000, 'technologist' => 2200000, 'nurse' => 1800000] as $role => $salary) {
+            isset($this->people[$role]) && StaffJob::create(['member_id' => $this->people[$role]->id, 'salary' => $salary, 'shift_from' => '08:00', 'shift_to' => '17:00']);
+        }
+        $org->hasLab() && $this->shelf($org);
         $org->hasLab() && ReportTemplate::create(['dept' => 'usg', 'name' => 'USG, demo only', 'is_normal' => false, 'active' => true, 'sections' => [['title' => 'Findings', 'text' => 'SAMPLE TEXT, NOT FOR PATIENTS. CBD measures {CBD} mm.'], ['title' => 'Impression', 'text' => 'Sample impression, demo only.']]]);
+    }
+
+    /** What one test uses, and two suppliers with different prices. */
+    private function shelf(Org $org): void
+    {
+        foreach (['ডেমো সাপ্লাই এক', 'ডেমো সাপ্লাই দুই'] as $name) {
+            Supplier::create(['name' => $name, 'phone' => '01000000000']);
+        }
+        foreach (self::SHELF as [$name, $kind, $unit, $heat, $tests]) {
+            $item = Item::create(['name' => $name, 'kind' => $kind, 'unit' => $unit, 'temperature' => $heat, 'open_days' => $kind === 'reagent' ? 60 : null, 'lead_days' => $kind === 'reagent' ? 7 : 4]);
+            foreach ($tests as $code => $qty) {
+                isset($this->tests[$code]) && TestItem::create(['test_id' => $this->tests[$code]->id, 'item_id' => $item->id, 'qty' => $qty]);
+            }
+        }
+        Contract::create(['machine_id' => Machine::firstOrFail()->id, 'kind' => 'reagent', 'monthly' => 1200000, 'min_tests' => 40, 'starts_on' => now()->format('Y-m-d'), 'ends_on' => now()->addDays(700)->format('Y-m-d'), 'terms' => 'বানানো শর্ত']);
+        foreach ([['environment', 'DEMO-ENV-02', 52], ['fire', 'DEMO-FIRE-03', 24], ['trade', 'DEMO-TRADE-04', 200], ['radiation', 'DEMO-RAD-05', 300]] as [$kind, $no, $left]) {
+            Licence::create(['kind' => $kind, 'no' => $no, 'address' => 'বানানো সড়ক, নমুনা শহর', 'categories' => [], 'ends_on' => $this->now->addDays($left)->format('Y-m-d')]);
+        }
+        $org->put('notifiable', [['disease' => 'Dengue', 'test_ids' => [$this->tests['ns1']->id]]]);
+    }
+
+    /** Once a month: rent and power, salaries, and what the shelf needs. */
+    private function office(Org $org, CarbonImmutable $day, int $ago, bool $first): void
+    {
+        $this->at($day->setTime(8, 2));
+        Tenant::enter($org, $this->people['owner']);
+        $books = app(Books::class);
+        if ($day->day === 5 || $first) {
+            foreach ([['5100', 3500000], ['5120', 900000]] as [$account, $amount]) {
+                $books->expense(['uuid' => (string) Str::uuid(), 'account' => $account, 'amount' => $amount, 'method' => 'bank', 'day' => $day->format('Y-m-d'), 'note' => 'বানানো হিসাব']);
+            }
+        }
+        if ($day->day === 1 && ! $first) {
+            foreach (StaffJob::with('member')->get() as $job) {
+                $books->pay($job->member, $day->subDay()->format('Y-m'), 0, 0, 'bank');
+            }
+        }
+        foreach (StaffJob::pluck('member_id') as $id) {
+            $come = $day->setTime(7, 55)->addMinutes(mt_rand(0, 9) ? mt_rand(0, 14) : 34);
+            if ($come->gt($this->now)) {
+                continue;
+            }
+            $away = mt_rand(0, 24) === 0;
+            Attendance::create(['member_id' => $id, 'day' => $day->format('Y-m-d'), 'kind' => $away ? 'leave' : 'present', 'in_at' => $away ? null : $come, 'out_at' => $away || $ago === 0 ? null : $day->setTime(17, mt_rand(0, 25))]);
+        }
+        if ($org->hasLab()) {
+            if ($day->dayOfWeek === 0) {
+                Waste::create(['day' => $day->format('Y-m-d'), 'kind' => 'infectious', 'grams' => mt_rand(900, 4200), 'taken_by' => 'ডেমো বর্জ্য সেবা', 'manifest' => 'DEMO-'.$day->format('md'), 'member_id' => $this->people['store']->id]);
+                Waste::create(['day' => $day->format('Y-m-d'), 'kind' => 'sharp', 'grams' => mt_rand(200, 900), 'taken_by' => 'ডেমো বর্জ্য সেবা', 'manifest' => 'DEMO-'.$day->format('md'), 'member_id' => $this->people['store']->id]);
+            }
+            $low = array_filter(app(StockDesk::class)->shelf(), fn ($i) => $i['good'] < ($first ? 1 : ($ago < 12 ? 6 : 25)));
+            foreach (array_chunk($low, 5) as $n => $some) {
+                $supplier = Supplier::orderBy('id')->skip(mt_rand(0, 1))->first();
+                $lines = array_map(fn ($i) => ['item_id' => $i['id'], 'lot' => 'D'.$day->format('ymd').$i['id'], 'expires_on' => $day->addDays($i['kind'] === 'reagent' ? 240 : 900)->format('Y-m-d'), 'qty' => $i['kind'] === 'reagent' ? 100 : 300, 'cost' => ($i['kind'] === 'reagent' ? mt_rand(45, 80) * 100 : mt_rand(6, 9) * 300) * 100], array_values($some));
+                $bought = app(StockDesk::class)->buy(['uuid' => (string) Str::uuid(), 'supplier_id' => $supplier->id, 'invoice' => 'DM-'.$day->format('ymd').$n, 'day' => $day->format('Y-m-d'), 'paid' => 0, 'method' => 'bank', 'lines' => $lines]);
+                $ago > 20 && app(StockDesk::class)->paySupplier($supplier, $bought->total, 'bank');
+            }
+        }
     }
 
     protected function dayMore(Org $org, CarbonImmutable $day, int $ago, CarbonImmutable $real): void
@@ -180,7 +269,7 @@ class DemoSeeder extends Seeder
             Tenant::enter($org, $this->people['reception']);
             $count = $ago === 0 ? 9 : mt_rand(1, 3);
             for ($i = 0; $i < $count; $i++) {
-                $known = mt_rand(0, 2) > 0 ? \App\Models\Patient::inRandomOrder(mt_rand())->first() : null;
+                $known = mt_rand(0, 2) > 0 ? Patient::inRandomOrder(mt_rand())->first() : null;
                 $patient = $known ?? app(PatientDesk::class)->create($this->somebody());
                 if (Serial::where('doctor_id', $doctor->id)->where('patient_id', $patient->id)->where('day', $day->format('Y-m-d'))->exists()) {
                     continue;
@@ -226,12 +315,12 @@ class DemoSeeder extends Seeder
                 for ($i = 0; $i < $count; $i++) {
                     // The last of today came a moment ago, so every desk has something to do.
                     $at = $ago === 0 && $i >= 11 ? $end->subMinutes(min($open, 5 * (18 - $i))) : $start->addMinutes((int) ($open * ($i + mt_rand(1, 9) / 10) / $count * ($ago === 0 ? 1 : 0.7)));
-                    $this->visit($org, $at, $end, $ago === 0);
+                    $this->visit($org, $at, $end, $ago === 0, $ago === 0 && in_array($i, [13, 15, 16], true));
                 }
                 if ($ago > 0) {
                     $this->at($end);
                     Tenant::enter($org, $this->people['reception']);
-                    $sums = \App\Models\Payment::where('shift_id', $shift->id)->groupBy('method')->selectRaw('method, sum(amount) as total')->pluck('total', 'method')->map(fn ($v) => (int) $v)->all();
+                    $sums = Payment::where('shift_id', $shift->id)->groupBy('method')->selectRaw('method, sum(amount) as total')->pluck('total', 'method')->map(fn ($v) => (int) $v)->all();
                     app(ShiftDesk::class)->close($shift, ['cash' => ($sums['cash'] ?? 0) + 200000] + $sums, null);
                 }
             }
@@ -256,13 +345,13 @@ class DemoSeeder extends Seeder
     }
 
     /** One patient from the counter to the handing over, as far as the time allows. */
-    private function visit(Org $org, CarbonImmutable $time, CarbonImmutable $end, bool $today): void
+    private function visit(Org $org, CarbonImmutable $time, CarbonImmutable $end, bool $today, bool $picture = false): void
     {
-        $sets = [['cbc'], ['cbc', 'cre'], ['fbs', '2hpp', 'a1c'], ['lip', 'cre', 'fbs'], ['cbc', 'crp', 'ns1'], ['alt', 'ast', 'bil'], ['tsh'], ['cbc', 'esr', 'ure'], ['elec', 'cre'], ['ua', 'cre'], ['usg-wa'], ['xr-chest', 'cbc'], ['ecg'], ['bg', 'cbc']];
+        $sets = $picture ? [['usg-wa'], ['xr-chest'], ['usg-preg'], ['ecg']] : [['cbc'], ['cbc', 'cre'], ['fbs', '2hpp', 'a1c'], ['lip', 'cre', 'fbs'], ['cbc', 'crp', 'ns1'], ['alt', 'ast', 'bil'], ['tsh'], ['cbc', 'esr', 'ure'], ['elec', 'cre'], ['ua', 'cre'], ['usg-wa'], ['xr-chest', 'cbc'], ['ecg'], ['bg', 'cbc']];
         $codes = array_values(array_filter($sets[array_rand($sets)], fn ($c) => isset($this->tests[$c])));
         $this->at($time);
         Tenant::enter($org, $this->people['reception']);
-        $known = mt_rand(0, 9) < 2 ? \App\Models\Patient::inRandomOrder(mt_rand())->value('id') : null;
+        $known = mt_rand(0, 9) < 2 ? Patient::inRandomOrder(mt_rand())->value('id') : null;
         $who = $known ? ['patient_id' => $known] : ['patient' => $this->somebody()];
         $desk = app(BillDesk::class);
         $bill = $desk->create(Counter::firstOrFail(), $who + ['uuid' => (string) Str::uuid(), 'items' => array_map(fn ($c) => ['type' => 'test', 'id' => $this->tests[$c]->id], $codes), 'urgent' => mt_rand(0, 19) === 0, 'referrer_id' => mt_rand(0, 2) ? null : Referrer::inRandomOrder(mt_rand())->value('id'), 'source' => 'self'] + (mt_rand(0, 6) ? [] : ['discounts' => [['kind' => 'percent', 'value' => '10']], 'discount_reason' => 'পরিচিত রোগী']));
@@ -289,6 +378,8 @@ class DemoSeeder extends Seeder
             $samples->receive($s);
         }
         foreach (Study::with('order.test')->whereHas('order', fn ($q) => $q->where('bill_id', $bill->id))->get() as $study) {
+            Tenant::enter($org, $this->people['radiographer']);
+            app(ImagingDesk::class)->schedule($study, null, $this->people['radiologist']->id);
             if (! $step(5, 20)) {
                 return;
             }

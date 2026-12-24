@@ -10,13 +10,13 @@ use App\Models\Serial;
 use App\Services\Access;
 use App\Services\DoctorDesk;
 use App\Services\PatientDesk;
+use App\Support\Search;
 use App\Support\Tenant;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Support\Str;
 
 /** The page where a patient takes a serial. It never says whether a phone number is known here. */
 class SerialController extends Controller
@@ -69,7 +69,7 @@ class SerialController extends Controller
                 Access::mustBeOpen($org);
                 $phone = Phone::normal($data['phone']) ?? throw new Refused('ফোন নম্বরটি ১১ সংখ্যার নয়।', 'PHONE');
                 $doctor = Doctor::where('online', true)->where('active', true)->findOrFail($data['doctor']);
-                Serial::where('via', 'online')->where('day', '>=', now()->format('Y-m-d'))->whereIn('state', ['taken'])->whereHas('patient', fn ($q) => $q->where('phone_hash', \App\Support\Search::phone($phone)))->count() < 3 || throw new Refused('এই ফোন থেকে আর সিরিয়াল নেওয়া যাবে না। কাউন্টারে ফোন করুন।', 'MANY');
+                Serial::where('via', 'online')->where('day', '>=', now()->format('Y-m-d'))->whereIn('state', ['taken'])->whereHas('patient', fn ($q) => $q->where('phone_hash', Search::phone($phone)))->count() < 3 || throw new Refused('এই ফোন থেকে আর সিরিয়াল নেওয়া যাবে না। কাউন্টারে ফোন করুন।', 'MANY');
                 $patients = app(PatientDesk::class);
                 $patient = $patients->alike($data['name'], $phone)->first() ?? $patients->create(['name' => $data['name'], 'phone' => $phone, 'age' => $data['age'] ?? null, 'new_for_sure' => true]);
                 app(DoctorDesk::class)->book($doctor, $patient, ['uuid' => $data['uuid'], 'day' => $data['day'], 'via' => 'online', 'link_hash' => hash('sha256', $token)]);

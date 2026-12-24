@@ -29,6 +29,19 @@ final class Catalogue
     /** code => [name, dept, specimen, tube, minutes, fields, more]. A field: code => [name, unit, kind, decimals or choices, formula, heading] */
     public static function tests(): array
     {
+        return self::built() + self::added();
+    }
+
+    /** Tests an administrator of the product added to the list for everybody. @return array<string, array<int, mixed>> */
+    private static function added(): array
+    {
+        return collect(Platform::get('library')['tests'] ?? [])->mapWithKeys(fn ($t) => [$t['code'] => [$t['name'], $t['dept'], $t['specimen'] ?? null, $t['tube'] ?? null, (int) $t['minutes'],
+            collect($t['fields'])->mapWithKeys(fn ($f) => [$f['code'] => [$f['name'], $f['unit'] ?? null, $f['kind'], $f['kind'] === 'number' ? (int) ($f['decimals'] ?? 0) : ($f['choices'] ?? null), null, null]])->all()]])->all();
+    }
+
+    /** @return array<string, array<int, mixed>> */
+    public static function built(): array
+    {
         $n = fn (string $name, ?string $unit, ?int $dec = null, ?string $formula = null, ?string $heading = null) => [$name, $unit, 'number', $dec, $formula, $heading];
         $c = fn (string $name, array $choices, ?string $heading = null) => [$name, null, 'choice', $choices, null, $heading];
         $t = fn (string $name, ?string $unit = null, ?string $heading = null) => [$name, $unit, 'text', null, null, $heading];

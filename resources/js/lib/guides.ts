@@ -42,4 +42,19 @@ export const GUIDES: Record<string, () => Guide> = {
         steps: [t('রসিদ স্ক্যান করুন, বা ফোন নম্বর লিখুন।', 'Scan the receipt or type the phone.'), t('বাকি থাকলে আগে নিন।', 'Take the due first.'), t('F10 চেপে ছাপুন, সই নিন।', 'F10 prints; have it signed.'), t('কে নিলেন লিখে F9 চাপুন।', 'Write who takes it and press F9.')],
         stuck: [[t('রিপোর্ট তৈরি হয়নি?', 'Not ready?'), t('পাশের রেখায় দেখুন কোথায় আটকে আছে, আর রোগীকে সেই সময়টি বলুন।', 'The line beside it shows where it stands.')]],
     }),
+    stock: () => ({
+        title: t('মজুদ', 'Stock'), why: t('রিএজেন্ট শেষ হওয়ার আগে জানা যায়, আর কতটা কোথায় গেল তা মেলানো যায়।', 'You know before a reagent runs out, and where it went.'),
+        steps: [t('"জিনিস ও মাপ" থেকে জিনিস লিখুন, আর এক টেস্টে কতটা লাগে বসান।', 'Under "Items and use" write the items and what one test uses.'), t('চালান এলে F2 চেপে লট ও মেয়াদসহ লিখুন।', 'Press F2 for a purchase, with lot and expiry.'), t('বোতল খুললে "আজ খুললাম" চাপুন।', 'Press "Opened today" when you open a bottle.'), t('মাসে একবার গুনে "মিলিয়ে দেখা"-তে লিখুন।', 'Count once a month and write it under "Matching".')],
+        stuck: [[t('মজুদ শূন্যের নিচে?', 'Below zero?'), t('কোনো চালান লেখা বাদ পড়েছে। লিখলেই ঠিক হবে। ফল লেখা এজন্য আটকায় না।', 'A purchase was not written. Write it and it is right again; results are never held up.')]],
+    }),
+    money: () => ({
+        title: t('হিসাব', 'Money'), why: t('বিল, কেনা, ফি আর বেতন থেকে হিসাবের বই নিজে তৈরি হয়।', 'The books write themselves from bills, purchases, fees and pay.'),
+        steps: [t('"আজকের টাকা"-য় ড্রয়ার আর কাকে কত দিতে হবে দেখুন।', '"Money today" shows the drawers and what is owed.'), t('ভাড়া, বিদ্যুৎ ও অন্য খরচ "খরচ"-এ লিখুন।', 'Write rent, power and the rest under "Expenses".'), t('মাস শেষে বেতন দিন, লাভ-ক্ষতি দেখুন, তারপর মাস লক করুন।', 'At the end of a month pay the staff, read the profit and lock the month.')],
+        stuck: [[t('ভুল খরচ লিখেছেন?', 'A wrong expense?'), t('"ফেরান" চাপুন। দুটি দাগই থাকবে, যোগফল ঠিক হবে।', 'Press "Take back". Both entries stay and the sum is right.')]],
+    }),
+    law: () => ({
+        title: t('খাতা', 'Records'), why: t('লাইসেন্সের মেয়াদ, পরিদর্শনের কাগজ আর রোগীর অনুরোধ এক জায়গায়।', 'Licences, papers for an inspection and what patients ask, in one place.'),
+        steps: [t('প্রতিটি লাইসেন্স মেয়াদসহ লিখুন, কাগজের ছবি দিন।', 'Write every licence with its end and add the paper.'), t('পরিদর্শক এলে "ফাইল তৈরি করুন" চাপুন।', 'When an inspector comes press "Make the file".'), t('কোন রোগ জানাতে হয় একবার বেছে দিন, এরপর প্রতিদিন তালিকা দেখুন।', 'Choose the diseases once, then look at the list each day.')],
+        stuck: [[t('রোগী তথ্য মুছতে বললে?', 'A patient asks to erase?'), t('"রোগীর অনুরোধ"-এ লিখুন। কী মোছা যায় আর কী রাখতে হয় সেখানেই বলা আছে।', 'Write it under "What patients ask". It says what can go and what must stay.')]],
+    }),
 };

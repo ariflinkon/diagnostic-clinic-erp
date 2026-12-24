@@ -57,7 +57,7 @@ class SessionController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
         $after && $request->session()->put('after_login', $after);
-        Org::where('owner_id', $user->id)->first()?->forceFill(['access' => $answer['access'] ?? null, 'access_at' => now()])->save();
+        ($org = Org::where('owner_id', $user->id)->where('is_demo', false)->first()) && Hub::store($org, $answer['access'] ?? null);
         $invited && $this->join($invited, $user);
 
         return $this->home($request);

@@ -6,6 +6,7 @@ use App\Domain\Flow;
 use App\Domain\Money;
 use App\Exceptions\Refused;
 use App\Models\Bill;
+use App\Models\BillLine;
 use App\Models\Doctor;
 use App\Models\Earning;
 use App\Models\Member;
@@ -15,7 +16,6 @@ use App\Models\Serial;
 use App\Models\Study;
 use App\Models\Test;
 use App\Models\Visit;
-use App\Support\Tenant;
 use App\Support\Trail;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
@@ -75,6 +75,7 @@ final class DoctorDesk
             $serial = Serial::create(['uuid' => $data['uuid'], 'doctor_id' => $doctor->id, 'patient_id' => $patient->id, 'day' => $data['day'], 'no' => (int) Serial::where('doctor_id', $doctor->id)->where('day', $data['day'])->max('no') + 1, 'kind' => $kind, 'fee' => self::fee($doctor, $kind),
                 'priority' => $years >= 60 ? 1 : 0, 'via' => $data['via'] ?? 'desk', 'link_hash' => $data['link_hash'] ?? null]);
             Trail::note($serial, 'serial');
+            Messenger::serial($serial->setRelation('patient', $patient));
 
             return $serial;
         });
@@ -144,7 +145,7 @@ final class DoctorDesk
             $finish && $visit->finished_at ??= now();
             $visit->save();
             foreach (['allergies', 'conditions'] as $key) {
-                array_key_exists($key, $data) && $visit->patient->$key !== $data[$key] && $visit->patient->update([$key => $data[$key]]);
+                array_key_exists($key, $data) && $data[$key] !== $visit->patient->$key && $visit->patient->update([$key => $data[$key]]);
             }
             $finish && $visit->serial_id !== null && $visit->serial->state === 'inside' && $this->step($visit->serial, 'done');
             Trail::note($visit, $finish ? 'visit_done' : 'visit_saved');
@@ -186,7 +187,7 @@ final class DoctorDesk
 
     public function earnFee(Serial $serial): ?Earning
     {
-        $line = $serial->bill_id === null ? null : \App\Models\BillLine::where('bill_id', $serial->bill_id)->where('item_type', 'fee')->where('item_id', $serial->id)->whereNull('cancelled_at')->first();
+        $line = $serial->bill_id === null ? null : BillLine::where('bill_id', $serial->bill_id)->where('item_type', 'fee')->where('item_id', $serial->id)->whereNull('cancelled_at')->first();
 
         return $line === null || $serial->bill->practice ? null : $this->earn($serial->doctor->member, 'chamber', $line->price - $line->discount, $serial->doctor->centre_percent, $serial);
     }

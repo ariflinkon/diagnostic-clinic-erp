@@ -2,13 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Digits;
 use App\Models\Bill;
 use App\Models\Branch;
 use App\Models\Org;
 use App\Models\Report;
 use App\Services\Paper;
+use App\Services\PriceList;
 use App\Services\Queue;
+use App\Services\ReportDesk;
+use App\Support\Brand;
 use App\Support\Files;
+use App\Support\StoreFonts;
 use App\Support\Tenant;
 use App\Support\Trail;
 use Closure;
@@ -63,7 +68,7 @@ class OpenController extends Controller
     {
         return $this->inside($token, function (Bill $bill) use ($request, $token) {
             $phone = $bill->patient->phone;
-            $right = hash_equals((string) $bill->receipt_code, \App\Domain\Digits::en(trim((string) $request->input('code')))) && ($phone === null || hash_equals(substr($phone, -4), \App\Domain\Digits::en(trim((string) $request->input('last4')))));
+            $right = hash_equals((string) $bill->receipt_code, Digits::en(trim((string) $request->input('code')))) && ($phone === null || hash_equals(substr($phone, -4), Digits::en(trim((string) $request->input('last4')))));
             if (! $right) {
                 Bill::whereKey($bill->id)->increment('link_failed');
 
@@ -128,7 +133,7 @@ class OpenController extends Controller
         $org = Org::findOrFail($report->org_id);
 
         return Tenant::run($org, fn () => $this->page('open.check', ['r' => ['org' => $org->name, 'address' => $org->address, 'demo' => $org->is_demo, 'no' => $report->no, 'version' => $report->version, 'at' => $report->approved_at, 'state' => $report->state,
-            'initials' => implode(' ', array_map(fn ($w) => mb_substr($w, 0, 1).'.', preg_split('/\s+/u', trim($report->snapshot['patient']['name'])))), 'intact' => \App\Services\ReportDesk::hash($report->snapshot) === $report->hash]]));
+            'initials' => implode(' ', array_map(fn ($w) => mb_substr($w, 0, 1).'.', preg_split('/\s+/u', trim($report->snapshot['patient']['name'])))), 'intact' => ReportDesk::hash($report->snapshot) === $report->hash]]));
     }
 
     // ------------------------------------------------------------------ television
@@ -165,6 +170,21 @@ class OpenController extends Controller
 
     public function fees(string $key): Response
     {
-        return $this->television($key, fn (Branch $b) => $this->page('open.fees', ['org' => Tenant::org(), 'groups' => \App\Services\PriceList::board($b->id)]));
+        return $this->television($key, fn (Branch $b) => $this->page('open.fees', ['org' => Tenant::org(), 'groups' => PriceList::board($b->id)]));
+    }
+
+    // ------------------------------------------------------------------ the look of the product
+
+    /** An SVG opened by itself runs under a policy that allows nothing. */
+    public function picture(string $name): Response
+    {
+        $f = Brand::file($name) ?? abort(404);
+
+        return response($f['body'])->withHeaders(['Content-Type' => $f['type'], 'Cache-Control' => 'public, max-age=31536000, immutable', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; sandbox"]);
+    }
+
+    public function fonts(): Response
+    {
+        return response(StoreFonts::css())->withHeaders(['Content-Type' => 'text/css; charset=utf-8', 'Cache-Control' => 'public, max-age=31536000, immutable']);
     }
 }

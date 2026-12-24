@@ -4,7 +4,7 @@
 @if($brand['pictures']['favicon'])<link rel="icon" href="{{ $brand['pictures']['favicon'] }}">@else<link rel="icon" href="{{ asset('mark.svg') }}">@endif
 <style>
 @font-face{font-family:Anek;src:url('{{ asset('fonts/anek-bangla.woff2') }}') format('woff2');font-weight:100 800;font-display:swap}
-:root{--wine:{{ $brand['main'] }};--on:#fff;--eosin:#F7C9D3;--ground:#F4F5F7;--sheet:#fff;--ink:#221A1D;--soft:#5E5459;--line:#DDD8DA;--low:#1D5C96;--high:#8F4700;--critical:#C4170C;--shade:#DCD9DB}
+:root{--wine:{{ \App\Support\Brand::COLOURS['main'] }};--on:#fff;--eosin:#F7C9D3;--ground:#F4F5F7;--sheet:#fff;--ink:#221A1D;--soft:#5E5459;--line:#DDD8DA;--low:#1D5C96;--high:#8F4700;--critical:#C4170C;--shade:#DCD9DB}
 @media(prefers-color-scheme:dark){:root{--wine:#F2A9BA;--on:#000;--eosin:#4A2230;--ground:#16171A;--sheet:#212327;--ink:#ECE9EA;--soft:#B5AEB1;--line:#3A3C42;--low:#8FC1F0;--high:#FFB36B;--critical:#FF8A7D;--shade:#4A4C52}}
 *{box-sizing:border-box}body{margin:0;background:var(--ground);color:var(--ink);font:400 18px/1.5 Anek,sans-serif}
 header{background:var(--eosin);padding:14px 16px}header b{font-size:24px;line-height:1.25;display:block}header span{color:var(--soft);font-size:15px}

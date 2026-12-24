@@ -4,10 +4,12 @@ namespace App\Services;
 
 use App\Domain\Bill as Sum;
 use App\Domain\Flow;
+use App\Domain\Money;
 use App\Exceptions\Refused;
 use App\Models\Ask;
 use App\Models\Bill;
 use App\Models\BillLine;
+use App\Models\Card;
 use App\Models\Corporate;
 use App\Models\Counter;
 use App\Models\Order;
@@ -15,7 +17,9 @@ use App\Models\Panel;
 use App\Models\Patient;
 use App\Models\Payment;
 use App\Models\Sample;
+use App\Models\Serial;
 use App\Models\Shift;
+use App\Models\Study;
 use App\Models\Test;
 use App\Support\Series;
 use App\Support\Tenant;
@@ -78,18 +82,19 @@ final class BillDesk
             foreach ($total['lines'] as $line) {
                 $row = BillLine::create(['bill_id' => $bill->id, 'item_type' => $line['type'], 'item_id' => $line['item_id'], 'name' => $line['name'], 'dept' => $line['dept'], 'price' => $line['price'], 'discount' => $line['discount']]);
                 if ($line['type'] === 'fee') {
-                    $serial = \App\Models\Serial::findOrFail($line['item_id']);
+                    $serial = Serial::findOrFail($line['item_id']);
                     $serial->patient_id === $patient->id || throw new Refused('সিরিয়ালটি অন্য রোগীর।', 'OTHER_PATIENT');
                     $serial->update(['bill_id' => $bill->id]);
                 }
                 foreach ($line['tests'] as $test) {
                     $order = Order::create(['bill_id' => $bill->id, 'bill_line_id' => $row->id, 'patient_id' => $patient->id, 'test_id' => $test, 'urgent' => $urgent, 'promised_at' => $this->promise([$tests[$test]], $at, $urgent)]);
-                    $tests[$test]->kind === 'imaging' && \App\Models\Study::create(['order_id' => $order->id, 'patient_id' => $patient->id]);
+                    $tests[$test]->kind === 'imaging' && Study::create(['order_id' => $order->id, 'patient_id' => $patient->id]);
                 }
             }
             isset($data['visit_id']) && DoctorDesk::billed((int) $data['visit_id'], $bill);
             $this->tubes($bill, $counter);
             app(Queue::class)->forBill($bill);
+            Messenger::about($bill, 'receipt');
             $practice || $this->book($bill, 1);
             Trail::note($bill, 'billed', $offline ? ['offline' => $at->toDateTimeString()] : null);
             foreach ($data['payments'] ?? [] as $payment) {
@@ -106,7 +111,7 @@ final class BillDesk
         $lines = [];
         foreach ($items as $item) {
             $tests = Test::whereIn('id', $item['tests'])->orderBy('id')->get();
-            foreach ($tests->isEmpty() ? [] : \App\Domain\Money::split($item['price'], $tests->map(fn ($t) => max(1, $tests->count() === 1 ? 1 : (PriceList::of('test', $t->id) ?? 1)))->all()) as $i => $net) {
+            foreach ($tests->isEmpty() ? [] : Money::split($item['price'], $tests->map(fn ($t) => max(1, $tests->count() === 1 ? 1 : (PriceList::of('test', $t->id) ?? 1)))->all()) as $i => $net) {
                 $lines[] = ['test' => $tests[$i], 'net' => $net];
             }
         }
@@ -137,7 +142,7 @@ final class BillDesk
         // Panels first: a test that a panel has anyway is not charged again beside it.
         foreach (collect($data['items'])->unique(fn ($i) => $i['type'].$i['id'])->sortBy(fn ($i) => $i['type'] === 'panel' ? 0 : 1) as $item) {
             if ($item['type'] === 'fee') {
-                $serial = \App\Models\Serial::with('doctor.member')->lockForUpdate()->findOrFail($item['id']);
+                $serial = Serial::with('doctor.member')->lockForUpdate()->findOrFail($item['id']);
                 $serial->bill_id === null && in_array($serial->state, ['taken', 'arrived', 'inside'], true) || throw new Refused('এই সিরিয়ালের ফি আগেই নেওয়া হয়েছে।', 'FEE_TAKEN', status: 409);
                 $lines[] = ['id' => 'fee'.$serial->id, 'type' => 'fee', 'item_id' => $serial->id, 'name' => 'ডাক্তারের ফি: '.$serial->doctor->member->name, 'dept' => 'doctor', 'price' => $serial->fee, 'tests' => []];
 
@@ -186,7 +191,7 @@ final class BillDesk
             throw new Refused('ছাড়ের কারণ লিখুন।', 'DISCOUNT_REASON');
         }
         $limit = $member->isA('owner') ? '100' : $member->discount_limit;
-        if ($total['discount'] > \App\Domain\Money::percent($total['gross'], $limit)) {
+        if ($total['discount'] > Money::percent($total['gross'], $limit)) {
             throw new Refused("আপনি সর্বোচ্চ $limit% ছাড় দিতে পারেন। এর বেশি হলে মালিকের অনুমোদন নিন।", 'DISCOUNT_LIMIT', ['limit' => $limit]);
         }
     }
@@ -329,7 +334,7 @@ final class BillDesk
             }
             foreach ($lines as $line) {
                 $line->update(['cancelled_at' => now(), 'cancel_reason' => $reason]);
-                $line->item_type === 'fee' && \App\Models\Serial::whereKey($line->item_id)->update(['bill_id' => null]);
+                $line->item_type === 'fee' && Serial::whereKey($line->item_id)->update(['bill_id' => null]);
                 foreach (Order::where('bill_line_id', $line->id)->get() as $order) {
                     $order->update(['state' => Flow::must('test', $order->state, 'cancelled')]);
                     app(ReferralDesk::class)->undo($order);
@@ -384,7 +389,7 @@ final class BillDesk
             throw new Refused('যে টেস্টের ফল লেখা হয়ে গেছে তা বাতিল করা যায় না।', 'RESULT_ENTERED');
         }
 
-        if (\App\Models\Serial::whereIn('id', $lines->where('item_type', 'fee')->pluck('item_id'))->whereIn('state', ['inside', 'done'])->exists()) {
+        if (Serial::whereIn('id', $lines->where('item_type', 'fee')->pluck('item_id'))->whereIn('state', ['inside', 'done'])->exists()) {
             throw new Refused('রোগী ডাক্তার দেখিয়েছেন, তাই ফি বাতিল করা যায় না।', 'SEEN');
         }
 
@@ -392,9 +397,9 @@ final class BillDesk
     }
 
     /** A family card or the fund for poor patients: the discount was allowed when the card was given. */
-    private function card(string $code, array &$data): \App\Models\Card
+    private function card(string $code, array &$data): Card
     {
-        $card = \App\Models\Card::where('code', strtoupper(trim($code)))->where('active', true)->first() ?? throw new Refused('এই নম্বরের কার্ড নেই বা বন্ধ করা হয়েছে।', 'CARD');
+        $card = Card::where('code', strtoupper(trim($code)))->where('active', true)->first() ?? throw new Refused('এই নম্বরের কার্ড নেই বা বন্ধ করা হয়েছে।', 'CARD');
         $card->until->endOfDay()->isPast() && throw new Refused('কার্ডের মেয়াদ শেষ।', 'CARD_ENDED');
         $data['discounts'] = [['kind' => 'percent', 'value' => $card->percent]];
         $data['discount_reason'] = 'কার্ড '.$card->code;

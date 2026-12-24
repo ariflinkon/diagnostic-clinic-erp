@@ -2,12 +2,15 @@
 
 namespace Tests\Feature;
 
+use App\Domain\Money;
 use App\Exceptions\Refused;
 use App\Models\Bill;
+use App\Models\Counter;
 use App\Models\Item;
 use App\Models\Licence;
 use App\Models\Lot;
 use App\Models\Member;
+use App\Models\Order;
 use App\Models\Partner;
 use App\Models\Patient;
 use App\Models\ReferralFee;
@@ -17,11 +20,16 @@ use App\Models\Rule;
 use App\Models\StaffJob;
 use App\Models\StockMove;
 use App\Models\Supplier;
+use App\Models\Test;
 use App\Models\TestItem;
+use App\Models\User;
 use App\Models\Wish;
 use App\Services\BillDesk;
 use App\Services\Books;
+use App\Services\LabDesk;
 use App\Services\Ledger;
+use App\Services\PriceList;
+use App\Services\SampleDesk;
 use App\Services\StockDesk;
 use App\Services\Worth;
 use App\Support\Sheet;
@@ -38,7 +46,7 @@ class OfficeTest extends TestCase
     private function actingAsMember(Member $member): static
     {
         Tenant::leave();
-        $this->withCredentials()->actingAs(\App\Models\User::findOrFail($member->user_id));
+        $this->withCredentials()->actingAs(User::findOrFail($member->user_id));
         $this->as($member);
 
         return $this;
@@ -47,20 +55,20 @@ class OfficeTest extends TestCase
     private function take(Bill $bill): void
     {
         foreach ($bill->samples()->where('state', 'waiting')->get() as $sample) {
-            app(\App\Services\SampleDesk::class)->take($sample, true);
+            app(SampleDesk::class)->take($sample, true);
         }
     }
 
-    private function results(\App\Models\Order $order, array $values = ['HGB' => '12.5']): void
+    private function results(Order $order, array $values = ['HGB' => '12.5']): void
     {
         $this->receive($order->bill);
-        app(\App\Services\LabDesk::class)->enter($this->order($order->bill, $order->test->code), $values);
+        app(LabDesk::class)->enter($this->order($order->bill, $order->test->code), $values);
     }
 
     private function reagent(int $perTest = 1): Item
     {
         $item = Item::create(['name' => 'CBC reagent', 'unit' => 'test', 'open_days' => 60, 'lead_days' => 5]);
-        TestItem::create(['test_id' => $this->testRow('cbc')->id, 'item_id' => $item->id, 'qty' => $perTest]);
+        TestItem::create(['test_id' => $this->oneTest('cbc')->id, 'item_id' => $item->id, 'qty' => $perTest]);
 
         return $item;
     }
@@ -130,7 +138,7 @@ class OfficeTest extends TestCase
         $org = $this->org();
         $who = Referrer::create(['name' => 'Dr Sender', 'kind' => 'doctor']);
         ReferralRule::create(['percent' => '20', 'active' => true]);
-        $bill = fn () => app(BillDesk::class)->create(\App\Models\Counter::first(), ['uuid' => (string) Str::uuid(), 'patient' => ['name' => 'রহিমা বেগম', 'age' => '34', 'sex' => 'female', 'new_for_sure' => true], 'items' => [['type' => 'test', 'id' => $this->testRow('cre')->id]], 'discounts' => [['kind' => 'amount', 'value' => 5000]], 'discount_reason' => 'test', 'referrer_id' => $who->id]);
+        $bill = fn () => app(BillDesk::class)->create(Counter::first(), ['uuid' => (string) Str::uuid(), 'patient' => ['name' => 'রহিমা বেগম', 'age' => '34', 'sex' => 'female', 'new_for_sure' => true], 'items' => [['type' => 'test', 'id' => $this->oneTest('cre')->id]], 'discounts' => [['kind' => 'amount', 'value' => 5000]], 'discount_reason' => 'test', 'referrer_id' => $who->id]);
 
         // Off is the default: nothing is owed.
         $this->take($bill());
@@ -158,14 +166,14 @@ class OfficeTest extends TestCase
         $org->put('referral', true);
         $who = Referrer::create(['name' => 'Dr Sender', 'kind' => 'doctor']);
         ReferralRule::create(['percent' => '20', 'active' => true]);
-        ReferralRule::create(['test_id' => $this->testRow('cre')->id, 'amount' => 10000, 'active' => true]);
-        $data = ['patient' => ['name' => 'রহিমা বেগম', 'age' => '34', 'sex' => 'female', 'new_for_sure' => true], 'items' => [['type' => 'test', 'id' => $this->testRow('cre')->id], ['type' => 'test', 'id' => $this->testRow('cbc')->id]], 'referrer_id' => $who->id];
-        $gift = app(BillDesk::class)->create(\App\Models\Counter::first(), $data + ['uuid' => (string) Str::uuid(), 'fee_to_patient' => true]);
+        ReferralRule::create(['test_id' => $this->oneTest('cre')->id, 'amount' => 10000, 'active' => true]);
+        $data = ['patient' => ['name' => 'রহিমা বেগম', 'age' => '34', 'sex' => 'female', 'new_for_sure' => true], 'items' => [['type' => 'test', 'id' => $this->oneTest('cre')->id], ['type' => 'test', 'id' => $this->oneTest('cbc')->id]], 'referrer_id' => $who->id];
+        $gift = app(BillDesk::class)->create(Counter::first(), $data + ['uuid' => (string) Str::uuid(), 'fee_to_patient' => true]);
         $this->assertSame(18000, $gift->discount, '100 for creatinine by its own rule, 20% of 400 for the blood count');
         $this->take($gift);
         $this->assertSame(0, ReferralFee::count());
 
-        $bill = app(BillDesk::class)->create(\App\Models\Counter::first(), $data + ['uuid' => (string) Str::uuid()]);
+        $bill = app(BillDesk::class)->create(Counter::first(), $data + ['uuid' => (string) Str::uuid()]);
         $this->take($bill);
         $this->assertSame(18000, -Ledger::balance('2200'));
         app(BillDesk::class)->cancel($bill, $bill->lines()->pluck('id')->all(), 'রোগী চাননি');
@@ -201,7 +209,7 @@ class OfficeTest extends TestCase
         $this->assertSame($trial->sum('debit'), $trial->sum('credit'));
         $profit = $books->profit($today, $today)['profit'];
         $this->assertSame(75000 - 10000 - 20000 - 1400000, $profit);
-        $this->assertSame(-\App\Domain\Money::percent(-$profit, '40'), $books->partners($today, $today)[0]['profit']);
+        $this->assertSame(-Money::percent(-$profit, '40'), $books->partners($today, $today)[0]['profit']);
         $books->undo($rent, 'ভুল লেখা হয়েছিল');
         $this->assertSame(0, Ledger::balance('5100'));
         $this->assertNull(Ledger::broken());
@@ -227,7 +235,7 @@ class OfficeTest extends TestCase
         $org = $this->org();
         $org->put('referral', true);
         ReferralRule::create(['percent' => '10', 'active' => true]);
-        $this->testRow('cbc')->update(['consumables' => 1500]);
+        $this->oneTest('cbc')->update(['consumables' => 1500]);
         $item = $this->reagent();
         $this->buy($item, 'A', 10, 60000, null);
         $bill = $this->bill(['cbc'], ['referrer_id' => Referrer::create(['name' => 'X', 'kind' => 'doctor'])->id, 'discounts' => [['kind' => 'percent', 'value' => '10']], 'discount_reason' => 'x']);
@@ -240,8 +248,8 @@ class OfficeTest extends TestCase
     public function test_the_papers_of_the_law(): void
     {
         $org = $this->org();
-        $ns1 = \App\Models\Test::where('code', 'ns1')->firstOrFail();
-        \App\Services\PriceList::set('test', $ns1->id, 30000);
+        $ns1 = Test::where('code', 'ns1')->firstOrFail();
+        PriceList::set('test', $ns1->id, 30000);
         $org->put('notifiable', [['disease' => 'ডেঙ্গু', 'test_ids' => [$ns1->id]]]);
         Licence::create(['kind' => 'dghs', 'no' => 'T-1', 'address' => 'x', 'ends_on' => now()->addDays(45)->format('Y-m-d')]);
         $this->actingAsMember(Member::first());

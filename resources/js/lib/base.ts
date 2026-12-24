@@ -3,13 +3,13 @@ import { usePage } from '@inertiajs/react';
 export type Desk = { key: string; name: string; name_en: string };
 export type Work = {
     me: { id: number; name: string; roles: string[]; may: string[]; has_pin: boolean; discount_limit: string };
-    org: { id: number; name: string; kind: string; demo: boolean; share: boolean; lock_minutes: number; home: boolean; steps: number; setup_done: boolean };
+    org: { id: number; name: string; kind: string; demo: boolean; share: boolean; lock_minutes: number; home: boolean; referral: boolean; steps: number; setup_done: boolean };
     counter: { id: number; letter: string; name: string; next_bill: number; branch_id: number } | null;
     desks: Desk[];
     access: { state: 'active' | 'grace' | 'ended' | 'none'; ends_at: number | null; trial: boolean; plan: string | null };
 };
 export type Words = { depts: Record<string, string>; tubes: Record<string, { name: string; colour: string }>; specimens: Record<string, string>; reasons: Record<string, string> };
-export type Shared = { brand: { name: string; name_en: string; main: string; font: string; pictures: Record<string, string | null> }; base: string; locale: 'bn' | 'en'; locked: boolean; work: Work; words: Words };
+export type Shared = { brand: { name: string; name_en: string; font: string; pictures: Record<string, string | null> }; base: string; locale: 'bn' | 'en'; locked: boolean; work: Work; words: Words };
 export type Person = { id: number; code: string; name: string; phone: string | null; age: string; sex: string | null; allergies: string | null; conditions: string | null };
 
 let locale: 'bn' | 'en' = 'bn';

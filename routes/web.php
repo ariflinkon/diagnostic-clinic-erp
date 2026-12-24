@@ -39,6 +39,8 @@ Route::middleware('throttle:open')->group(function () {
 Route::get('login', [SessionController::class, 'login'])->name('login');
 Route::get('sso', [SessionController::class, 'sso'])->name('sso');
 Route::get('join/{token}', [SessionController::class, 'invitation'])->name('invitation');
+Route::get('brand/fonts.css', [OpenController::class, 'fonts']);
+Route::get('brand/{name}', [OpenController::class, 'picture'])->where('name', '[a-f0-9]{32}\.(png|svg)');
 Route::get('demo/{role?}', [PageController::class, 'demo'])->middleware('throttle:30,1')->name('demo');
 
 Route::middleware('work')->group(function () {
@@ -59,6 +61,11 @@ Route::middleware('work')->group(function () {
         Route::post('pin', [SessionController::class, 'pin']);
         Route::post('locale', [SessionController::class, 'locale']);
         Route::post('pair', [SessionController::class, 'pair'])->middleware('work:settings|staff|bill.approve');
+
+        Route::get('support', [SettingsController::class, 'support'])->middleware('work:settings');
+        Route::post('support', [SettingsController::class, 'allowSupport'])->middleware('work:settings');
+        Route::get('machine-maps', [SettingsController::class, 'machineMaps'])->middleware('work:machine.manage');
+        Route::post('machines/{id}/map', [SettingsController::class, 'useMachineMap'])->middleware('work:machine.manage');
 
         // reception
         Route::middleware('work:bill.create|bill.view|deliver')->group(function () {

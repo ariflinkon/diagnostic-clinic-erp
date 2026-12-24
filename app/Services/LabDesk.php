@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Domain\Age;
 use App\Domain\Delta;
 use App\Domain\Expression;
 use App\Domain\Flag;
@@ -92,7 +93,7 @@ final class LabDesk
     {
         $patient = $order->patient;
         if (str_starts_with($field->formula, 'fn:')) {
-            $years = $patient->born_at === null ? null : \App\Domain\Age::years($patient->born_at, $order->sample->taken_at);
+            $years = $patient->born_at === null ? null : Age::years($patient->born_at, $order->sample->taken_at);
 
             return Formulas::run(substr($field->formula, 3), $known, $years, $patient->sex);
         }

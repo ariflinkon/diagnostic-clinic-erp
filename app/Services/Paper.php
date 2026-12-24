@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Models\Bill;
+use App\Models\Org;
 use App\Models\Report;
 use App\Models\Sample;
 use App\Support\Files;
@@ -73,7 +74,7 @@ final class Paper
     /** One or several reports in one file, each beginning on a new page with the patient on every page. @param Collection<int, Report> $reports */
     public function reports(Collection $reports, bool $copy = false): string
     {
-        $paper = Tenant::org()->setting('paper') + \App\Models\Org::DEFAULTS['paper'];
+        $paper = Tenant::org()->setting('paper') + Org::DEFAULTS['paper'];
         $printed = $paper['mode'] === 'pad';
         $small = $paper['size'] === 'A5';
         $side = ['margin_left' => (float) $paper['left'], 'margin_right' => (float) $paper['right']];

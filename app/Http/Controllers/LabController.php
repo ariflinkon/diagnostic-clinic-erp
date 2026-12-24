@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Digits;
 use App\Exceptions\Refused;
 use App\Models\Control;
 use App\Models\ControlRun;
@@ -237,7 +238,7 @@ class LabController extends Controller
     {
         $data = $request->validate(['field_id' => 'required|integer', 'values' => 'required|array|min:1', 'values.*' => 'required|string|max:20']);
 
-        return response()->json(app(QcDesk::class)->run(Machine::findOrFail($machine), $data['field_id'], array_map(\App\Domain\Digits::en(...), $data['values']))->only(['id', 'verdict', 'rule']));
+        return response()->json(app(QcDesk::class)->run(Machine::findOrFail($machine), $data['field_id'], array_map(Digits::en(...), $data['values']))->only(['id', 'verdict', 'rule']));
     }
 
     public function fixControl(Request $request, int $run): JsonResponse

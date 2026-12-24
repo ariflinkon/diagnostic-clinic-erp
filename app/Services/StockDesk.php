@@ -7,6 +7,7 @@ use App\Exceptions\Refused;
 use App\Models\ControlRun;
 use App\Models\Item;
 use App\Models\Lot;
+use App\Models\Machine;
 use App\Models\MachineResult;
 use App\Models\Order;
 use App\Models\Purchase;
@@ -186,7 +187,7 @@ final class StockDesk
             $billed += (clone $orders)->where('id', '>', $lastOrder)->count() * $row->qty;
             $waiting += (clone $orders)->whereIn('state', ['billed', 'received'])->count() * $row->qty;
             $done += StockMove::where('ref_type', 'orders')->where('kind', 'test')->where('item_id', $item->id)->where('id', '>', $last?->sums['upto'] ?? 0)->whereIn('ref_id', Order::where('test_id', $row->test_id)->select('id'))->distinct()->count('ref_id');
-            $ids = \App\Models\Machine::whereJsonContains('test_ids', $row->test_id)->pluck('id');
+            $ids = Machine::whereJsonContains('test_ids', $row->test_id)->pluck('id');
             $machine += MachineResult::whereIn('machine_id', $ids)->where('created_at', '>=', $since)->count();
         }
         $billed += ($last?->sums['waiting'] ?? 0) - $waiting;

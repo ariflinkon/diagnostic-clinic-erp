@@ -18,6 +18,9 @@ final class Desks
         'delivery' => ['ডেলিভারি', 'Delivery', ['deliver'], 'lab'],
         'serials' => ['সিরিয়াল', 'Serials', ['serial'], null],
         'doctor' => ['ডাক্তার', 'Doctor', ['visit'], null],
+        'stock' => ['মজুদ', 'Stock', ['stock', 'stock.use'], 'lab'],
+        'money' => ['হিসাব', 'Money', ['books.view', 'profit.view', 'audit'], null],
+        'law' => ['খাতা', 'Records', ['licence', 'audit', 'export'], null],
     ];
 
     /** @return list<array{key: string, name: string, name_en: string}> */

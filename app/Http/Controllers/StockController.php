@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Domain\Reagents;
 use App\Exceptions\Refused;
 use App\Models\Contract;
+use App\Models\Entry;
 use App\Models\Item;
 use App\Models\Lot;
 use App\Models\MachineResult;
@@ -88,7 +89,7 @@ class StockController extends Controller
     public function pay(Request $request, Supplier $supplier): JsonResponse
     {
         $data = $request->validate(['amount' => 'required|integer|min:1', 'method' => 'required|in:cash,bkash,nagad,card,bank', 'uuid' => 'required|uuid']);
-        $data['amount'] <= -Ledger::balance('2000', party: ['suppliers', $supplier->id]) || \App\Models\Entry::where('uuid', $data['uuid'])->exists() || throw new Refused('বাকির চেয়ে বেশি টাকা লেখা হয়েছে।', 'TOO_MUCH');
+        $data['amount'] <= -Ledger::balance('2000', party: ['suppliers', $supplier->id]) || Entry::where('uuid', $data['uuid'])->exists() || throw new Refused('বাকির চেয়ে বেশি টাকা লেখা হয়েছে।', 'TOO_MUCH');
         $this->desk->paySupplier($supplier, $data['amount'], $data['method'], uuid: $data['uuid']);
 
         return $this->purchases();

@@ -8,6 +8,7 @@ use App\Models\Attendance;
 use App\Models\Bill;
 use App\Models\Branch;
 use App\Models\Entry;
+use App\Models\EntryLine;
 use App\Models\Expense;
 use App\Models\Member;
 use App\Models\MonthLock;
@@ -16,6 +17,7 @@ use App\Models\Partner;
 use App\Models\Payslip;
 use App\Models\ReferralFee;
 use App\Models\Referrer;
+use App\Models\Rule;
 use App\Models\StaffJob;
 use App\Models\Supplier;
 use App\Services\Books;
@@ -145,7 +147,7 @@ class MoneyController extends Controller
         [$from, $to] = $this->days($request);
         $code = $request->validate(['account' => 'required|string|max:10'])['account'];
 
-        return response()->json(\App\Models\EntryLine::with('entry')->whereHas('account', fn ($q) => $q->where('code', $code))->whereHas('entry', fn ($q) => $q->whereBetween('day', [$from, $to]))->orderByDesc('id')->limit(400)->get()->map(fn ($l) => ['id' => $l->id, 'no' => $l->entry->no, 'day' => $l->entry->day->format('Y-m-d'), 'memo' => $l->entry->memo, 'kind' => $l->entry->kind, 'debit' => $l->debit, 'credit' => $l->credit]));
+        return response()->json(EntryLine::with('entry')->whereHas('account', fn ($q) => $q->where('code', $code))->whereHas('entry', fn ($q) => $q->whereBetween('day', [$from, $to]))->orderByDesc('id')->limit(400)->get()->map(fn ($l) => ['id' => $l->id, 'no' => $l->entry->no, 'day' => $l->entry->day->format('Y-m-d'), 'memo' => $l->entry->memo, 'kind' => $l->entry->kind, 'debit' => $l->debit, 'credit' => $l->credit]));
     }
 
     public function lock(Request $request): JsonResponse
@@ -240,6 +242,6 @@ class MoneyController extends Controller
         $names = Referrer::pluck('name', 'id');
 
         return response()->json(['sources' => $bills()->groupBy('source')->selectRaw('source, count(*) as n, sum(net) as net')->get(), 'referrers' => $bills()->whereNotNull('referrer_id')->groupBy('referrer_id')->selectRaw('referrer_id as id, count(*) as n, sum(net) as net, sum(fee_to_patient) as gifts')->orderByDesc('n')->limit(200)->get()->map(fn ($r) => ['id' => $r->id, 'name' => $names[$r->id] ?? '', 'n' => (int) $r->n, 'net' => (int) $r->net, 'gifts' => (int) $r->gifts, 'fee' => (int) ($fees[$r->id] ?? 0)]),
-            'referral' => ['on' => ReferralDesk::on(), 'allowed' => (bool) \App\Models\Rule::at('referral')['allowed'], 'stops' => \App\Models\Rule::where('key', 'referral')->where('starts_on', '>', now()->format('Y-m-d'))->get()->first(fn ($r) => ! ($r->value['allowed'] ?? true))?->starts_on->format('Y-m-d')]]);
+            'referral' => ['on' => ReferralDesk::on(), 'allowed' => (bool) Rule::at('referral')['allowed'], 'stops' => Rule::where('key', 'referral')->where('starts_on', '>', now()->format('Y-m-d'))->get()->first(fn ($r) => ! ($r->value['allowed'] ?? true))?->starts_on->format('Y-m-d')]]);
     }
 }

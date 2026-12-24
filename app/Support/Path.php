@@ -3,8 +3,10 @@
 namespace App\Support;
 
 use App\Models\Event;
+use App\Models\Member;
 use App\Models\Order;
 use App\Models\Report;
+use App\Models\Study;
 
 /** The way of a sample: billed, taken, in the laboratory, result, verified, signed, handed over. With the time and the person of each step, and where it stands still. */
 final class Path
@@ -17,13 +19,13 @@ final class Path
         static $names = [];
         $sample = $order->sample;
         $report = in_array($order->state, ['approved', 'delivered'], true) ? Report::where('order_id', $order->id)->latest('version')->first() : null;
-        $picture = $order->test->kind === 'imaging' ? \App\Models\Study::where('order_id', $order->id)->first(['taken_at', 'taken_by']) : null;
+        $picture = $order->test->kind === 'imaging' ? Study::where('order_id', $order->id)->first(['taken_at', 'taken_by']) : null;
         $times = ['billed' => [$order->created_at, null], 'taken' => [$sample?->taken_at, $sample?->taken_by], 'received' => [$picture->taken_at ?? $sample?->received_at, $picture->taken_by ?? $sample?->received_by], 'entered' => [$order->entered_at, $order->entered_by],
             'verified' => [$order->verified_at, $order->verified_by], 'signed' => [$order->approved_at, $order->approved_by], 'delivered' => [$order->delivered_at ?? $report?->delivered_at, null]];
         $steps = array_values(array_filter(self::STEPS, fn ($s) => $order->test->kind === 'lab' || ! in_array($s, ['taken', 'verified'], true)));
         $ids = array_filter(array_unique(array_column($times, 1)), fn ($id) => $id !== null && ! isset($names[Tenant::id()][$id]));
         if ($ids !== []) {
-            $names[Tenant::id()] = ($names[Tenant::id()] ?? []) + \App\Models\Member::whereIn('id', $ids)->pluck('name', 'id')->all();
+            $names[Tenant::id()] = ($names[Tenant::id()] ?? []) + Member::whereIn('id', $ids)->pluck('name', 'id')->all();
         }
         $done = $last = null;
         $rows = [];

@@ -7,8 +7,11 @@ use App\Models\Bill;
 use App\Models\Corporate;
 use App\Models\Culture;
 use App\Models\HomeVisit;
+use App\Models\Member;
 use App\Models\Order;
+use App\Models\OutsideJob;
 use App\Models\PaperFile;
+use App\Models\Payment;
 use App\Models\Tissue;
 use App\Services\BillDesk;
 use App\Services\Ledger;
@@ -95,7 +98,7 @@ class SpecialController extends Controller
         $order = Order::findOrFail($id);
         $order->outside_id === null && throw new Refused('এই টেস্ট বাইরের ল্যাবে পাঠানো হয়নি।', 'OUTSIDE');
         PaperFile::create(['subject_type' => 'orders', 'subject_id' => $id, 'name' => Str::limit($request->file('file')?->getClientOriginalName() ?? 'report', 100, ''), 'file_path' => Files::keep($request->file('file'), 'papers'), 'member_id' => Tenant::member()->id]);
-        \App\Models\OutsideJob::whereKey($order->outside_id)->whereNull('back_at')->update(['back_at' => now()]);
+        OutsideJob::whereKey($order->outside_id)->whereNull('back_at')->update(['back_at' => now()]);
 
         return $this->special($id);
     }
@@ -127,7 +130,7 @@ class SpecialController extends Controller
         SampleDesk::homeAllowed() || throw new Refused('বাড়ি থেকে নমুনা নেওয়া বন্ধ আছে। লাইসেন্সের ঠিকানার বাইরে নমুনা নেওয়ার নিয়ম দেখে মালিক সেটিংস থেকে চালু করতে পারেন।', 'HOME_OFF');
         $data = $request->validate(['address' => 'required|string|max:300', 'at' => 'required|date', 'member_id' => 'nullable|integer']);
         $bill = Bill::findOrFail($id);
-        isset($data['member_id']) && \App\Models\Member::where('active', true)->findOrFail($data['member_id']);
+        isset($data['member_id']) && Member::where('active', true)->findOrFail($data['member_id']);
         HomeVisit::updateOrCreate(['bill_id' => $bill->id, 'state' => 'planned'], $data);
         Trail::note($bill, 'home_planned');
 
@@ -174,7 +177,7 @@ class SpecialController extends Controller
                     break;
                 }
                 // The first part carries the number of the form, so sending it again changes nothing.
-                $first && \App\Models\Payment::where('uuid', $data['uuid'])->exists() && $left = 0;
+                $first && Payment::where('uuid', $data['uuid'])->exists() && $left = 0;
                 if ($left > 0) {
                     app(BillDesk::class)->pay($bill, ['uuid' => $first ? $data['uuid'] : (string) Str::uuid(), 'method' => $data['method'], 'amount' => $part = min($left, $bill->due()), 'ref' => $data['ref'] ?? null]);
                     $left -= $part;

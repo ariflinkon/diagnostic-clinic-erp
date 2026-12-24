@@ -8,11 +8,12 @@ use App\Models\Patient;
 use App\Models\Test;
 use App\Services\BillDesk;
 use App\Support\Tenant;
+use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Support\Str;
 
 require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
+$app->make(Kernel::class)->bootstrap();
 [, $letter, $count, $start] = $argv;
 Tenant::enter(Org::firstOrFail());
 Tenant::enter(Org::firstOrFail(), Member::firstOrFail());

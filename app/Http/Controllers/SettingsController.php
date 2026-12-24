@@ -4,11 +4,14 @@ namespace App\Http\Controllers;
 
 use App\Domain\Digits;
 use App\Domain\Expression;
+use App\Domain\Money;
 use App\Domain\Number;
 use App\Domain\Ranges;
 use App\Exceptions\Refused;
 use App\Models\Branch;
+use App\Models\Corporate;
 use App\Models\Counter;
+use App\Models\Import;
 use App\Models\Invitation;
 use App\Models\Machine;
 use App\Models\MachineNote;
@@ -17,15 +20,19 @@ use App\Models\Org;
 use App\Models\Panel;
 use App\Models\Price;
 use App\Models\Range;
+use App\Models\Result;
 use App\Models\Rule;
 use App\Models\Test;
 use App\Models\TestField;
+use App\Services\Channels;
 use App\Services\Importer;
 use App\Services\OrgSetup;
 use App\Services\Paper;
 use App\Services\PriceList;
+use App\Services\SupportDesk;
 use App\Support\Catalogue;
 use App\Support\Files;
+use App\Support\Platform;
 use App\Support\Tenant;
 use App\Support\Trail;
 use Illuminate\Http\JsonResponse;
@@ -41,6 +48,7 @@ class SettingsController extends Controller
         'steps' => 'integer|in:2,3', 'refund_after_sample' => 'in:approve,never', 'keep_days' => 'integer|min:1|max:3650', 'busy_factor' => 'boolean', 'hold_for_due' => 'boolean', 'critical_minutes' => 'integer|min:5|max:1440', 'lock_minutes' => 'integer|min:1|max:60',
         'whatsapp_share' => 'boolean', 'link' => 'boolean', 'home_collection' => 'boolean', 'referral' => 'boolean', 'reading_ai' => 'boolean', 'paper' => 'array', 'paper.mode' => 'in:plain,pad', 'paper.size' => 'in:A4,A5', 'paper.top' => 'numeric|min:5|max:120', 'paper.bottom' => 'numeric|min:5|max:80', 'paper.left' => 'numeric|min:3|max:40', 'paper.right' => 'numeric|min:3|max:40',
         'delta_percent' => 'nullable|string|max:8', 'delta_days' => 'nullable|integer|min:1|max:3650', 'westgard' => 'array', 'westgard.*' => 'in:1-3s,R-4s,2-2s', 'draw_order' => 'array', 'draw_order.*' => 'string|max:20', 'night' => 'nullable|array', 'night.from' => 'date_format:H:i', 'night.to' => 'date_format:H:i',
+        'auto' => 'array:channel,kinds', 'auto.channel' => 'nullable|in:whatsapp,sms', 'auto.kinds' => 'array', 'auto.kinds.*' => 'in:receipt,ready,due,serial',
         'tubes' => 'nullable|array', 'tubes.*.name' => 'required|string|max:40', 'tubes.*.colour' => ['required', 'regex:/^#[0-9A-Fa-f]{6}$/'], 'pacs' => 'nullable|url:https|max:300', 'notifiable' => 'array', 'notifiable.*.disease' => 'required|string|max:60', 'notifiable.*.test_ids' => 'required|array|min:1', 'notifiable.*.test_ids.*' => 'integer', 'referral_warned' => 'boolean',
     ];
 
@@ -51,7 +59,7 @@ class SettingsController extends Controller
     {
         $org = Tenant::org();
 
-        return response()->json(['org' => $org->only(['name', 'name_en', 'kind', 'address', 'phone']) + ['logo' => Files::inline($org->setting('logo'))], 'settings' => ($org->settings ?? []) + Org::DEFAULTS, 'rules' => ['signature' => Rule::at('signature'), 'referral' => Rule::at('referral'), 'home_collection' => Rule::at('home_collection')],
+        return response()->json(['org' => $org->only(['name', 'name_en', 'kind', 'address', 'phone']) + ['logo' => Files::inline($org->setting('logo'))], 'settings' => array_diff_key(($org->settings ?? []) + Org::DEFAULTS, Channels::of($org) === [] ? ['auto' => 1] : []), 'channels' => array_values(array_diff(Channels::of($org), ['email'])), 'share' => Channels::open($org, Channels::SHARE), 'rules' => ['signature' => Rule::at('signature'), 'referral' => Rule::at('referral'), 'home_collection' => Rule::at('home_collection')],
             'tubes' => Catalogue::TUBES, 'counters' => Counter::orderBy('id')->get()->map(fn (Counter $c) => $c->only(['id', 'letter', 'name', 'branch_id', 'active', 'next_bill']) + ['paired' => $c->device_hash !== null]),
             'serial_page' => route('serial.page', SerialController::key(Tenant::org())), 'branches' => Branch::orderBy('id')->get()->map(fn (Branch $b) => $b->only(['id', 'name', 'licence_address']) + ['tv' => route('tv', OpenController::tvKey($b)), 'fees' => route('fees', OpenController::tvKey($b))]), 'location' => config('clinic.location')]);
     }
@@ -66,6 +74,9 @@ class SettingsController extends Controller
         }
         if (isset($set['delta_percent']) && ! Number::valid($set['delta_percent'] = Digits::en($set['delta_percent']))) {
             throw new Refused('শতাংশ সংখ্যা হবে।', 'NUMBER');
+        }
+        if (($set['auto']['channel'] ?? null) !== null && ! in_array($set['auto']['channel'], Channels::of($org), true)) {
+            throw new Refused('এই পথে বার্তা পাঠানো যায় না।', 'CHANNEL_OFF', status: 403);
         }
         foreach (['referral' => 'রেফারেল ফি', 'home_collection' => 'বাড়ি থেকে নমুনা'] as $key => $name) {
             if (($set[$key] ?? false) && ! $org->setting($key)) {
@@ -125,6 +136,36 @@ class SettingsController extends Controller
         return response()->json(['tests' => Test::count()]);
     }
 
+    // ------------------------------------------------------------------ support
+
+    public function support(): JsonResponse
+    {
+        return response()->json(SupportDesk::show());
+    }
+
+    public function allowSupport(Request $request): JsonResponse
+    {
+        $request->boolean('on') ? SupportDesk::allow() : SupportDesk::stop();
+
+        return $this->support();
+    }
+
+    /** Ready lists of which code of a machine is which field. The person still sends one tube and compares it before using them. */
+    public function machineMaps(): JsonResponse
+    {
+        return response()->json(array_map(fn ($m) => ['key' => $m['key'], 'name' => $m['name'], 'source' => $m['source'], 'codes' => count($m['map'])], Platform::get('library')['machines'] ?? []));
+    }
+
+    public function useMachineMap(Request $request, int $id): JsonResponse
+    {
+        $machine = Machine::findOrFail($id);
+        $map = collect(Platform::get('library')['machines'] ?? [])->firstWhere('key', $request->input('key')) ?? abort(404);
+        $machine->update(['map' => array_map(fn ($field) => ['field' => $field], $map['map']) + ($machine->map ?? [])]);
+        Trail::note($machine, 'machine_map', ['key' => $map['key']]);
+
+        return response()->json(['codes' => count($machine->map)]);
+    }
+
     public function finish(): JsonResponse
     {
         Tenant::org()->update(['setup_done_at' => Tenant::org()->setup_done_at ?? now()]);
@@ -150,7 +191,7 @@ class SettingsController extends Controller
             foreach ($data['prices'] as $p) {
                 $row = $p['type'] === 'test' ? Test::findOrFail($p['id']) : Panel::findOrFail($p['id']);
                 $cap = PriceList::cap($p['type'], $p['id'], $data['from'] ?? null);
-                $cap !== null && $p['amount'] > $cap && throw new Refused("{$row->name}: সরকারের বেঁধে দেওয়া সর্বোচ্চ দাম ".\App\Domain\Money::show($cap).'।', 'PRICE_CAP', ['id' => $p['id']]);
+                $cap !== null && $p['amount'] > $cap && throw new Refused("{$row->name}: সরকারের বেঁধে দেওয়া সর্বোচ্চ দাম ".Money::show($cap).'।', 'PRICE_CAP', ['id' => $p['id']]);
                 PriceList::set($p['type'], $p['id'], $p['amount'], $list, $id, $data['from'] ?? null);
             }
         });
@@ -164,7 +205,7 @@ class SettingsController extends Controller
     {
         $list = $request->validate(['list' => 'nullable|in:general,corporate,branch,night'])['list'] ?? 'general';
         $id = match ($list) {
-            'corporate' => \App\Models\Corporate::findOrFail($request->integer('list_id'))->id, 'branch' => Branch::findOrFail($request->integer('list_id'))->id, default => null
+            'corporate' => Corporate::findOrFail($request->integer('list_id'))->id, 'branch' => Branch::findOrFail($request->integer('list_id'))->id, default => null
         };
 
         return [$list, $id];
@@ -195,7 +236,7 @@ class SettingsController extends Controller
             Expression::check($data['formula']);
         }
         $row = $id === null ? new TestField(['test_id' => $test->id]) : TestField::where('test_id', $test->id)->findOrFail($id);
-        if ($row->exists && $row->unit !== ($data['unit'] ?? null) && \App\Models\Result::where('field_id', $row->id)->exists()) {
+        if ($row->exists && $row->unit !== ($data['unit'] ?? null) && Result::where('field_id', $row->id)->exists()) {
             throw new Refused('এই ঘরে ফল লেখা হয়ে গেছে, তাই একক বদলানো যায় না। নতুন এককের জন্য নতুন ঘর বানান।', 'UNIT_USED');
         }
         $row->fill($data)->save();
@@ -308,16 +349,16 @@ class SettingsController extends Controller
 
     public function runImport(Request $request, int $id): JsonResponse
     {
-        return response()->json(app(Importer::class)->run(\App\Models\Import::findOrFail($id), $request->validate(['map' => 'required|array', 'bijoy' => 'boolean'])));
+        return response()->json(app(Importer::class)->run(Import::findOrFail($id), $request->validate(['map' => 'required|array', 'bijoy' => 'boolean'])));
     }
 
     public function undoImport(int $id): JsonResponse
     {
-        return response()->json(app(Importer::class)->undo(\App\Models\Import::findOrFail($id)));
+        return response()->json(app(Importer::class)->undo(Import::findOrFail($id)));
     }
 
     public function imports(): JsonResponse
     {
-        return response()->json(\App\Models\Import::orderByDesc('id')->limit(20)->get()->map(fn ($i) => $i->only(['id', 'kind', 'name', 'state', 'errors']) + ['made' => count($i->made ?? []), 'at' => $i->created_at->toIso8601String()]));
+        return response()->json(Import::orderByDesc('id')->limit(20)->get()->map(fn ($i) => $i->only(['id', 'kind', 'name', 'state', 'errors']) + ['made' => count($i->made ?? []), 'at' => $i->created_at->toIso8601String()]));
     }
 }

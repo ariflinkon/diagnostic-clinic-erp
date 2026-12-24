@@ -1,6 +1,6 @@
 import { useState } from 'react';
-import { api } from '../lib/api';
-import { t } from '../lib/base';
+import { api, useLoad } from '../lib/api';
+import { digits, t, when } from '../lib/base';
 import { Companies } from '../parts/special';
 import { Things } from '../parts/things';
 import { Field, Form, State, tell, useBusy } from '../parts/ui';
@@ -14,7 +14,19 @@ export const MORE = (): [string, Part[]][] => [
         ['pacs', 'PACS', 'monitor', ['settings'], () => <Pacs />, 'lab'],
     ]],
     [t('টাকা', 'Money'), [['company-bills', t('কোম্পানির মাসিক বিল', 'Bills of companies'), 'receipt', ['settings', 'pay'], () => <Companies />]]],
+    [t('সাহায্য', 'Help'), [['support', t('সাপোর্টের অনুমতি', 'Support access'), 'lifebuoy', ['settings'], () => <Support />]]],
 ];
+type Help = { until: string | null; phone: string | null; past: { at: string; until: string; by: string; looked: number }[] };
+function Support() {
+    const got = useLoad<Help>('support'), [busy, run] = useBusy(), d = got.data, set = (on: boolean) => run(async () => got.set(await api('support', { on })));
+    if (!d) return <State of={got} empty="" />;
+    return <><h2 className="mb-3">{t('সাপোর্টের অনুমতি', 'Support access')}</h2><div className="grid max-w-2xl gap-4 bg-sheet p-5">
+        <p>{t('অনুমতি দিলে সাপোর্টের লোক ২৪ ঘণ্টা আপনার সেটআপ আর কাজ কোথায় আটকে আছে তা দেখতে পারবেন। কিছু বদলাতে পারবেন না। রোগীর নাম, ফোন, ফল বা রিপোর্ট তাঁদের দেখানো হয় না।', 'Support can look for 24 hours at how you are set up and where work is stuck. They cannot change anything, and never see a name, a phone, a result or a report of a patient.')}</p>
+        {d.until ? <p className="text-l font-semibold">{t('অনুমতি চালু, শেষ হবে ', 'Allowed until ')}<span className="num">{when(d.until)}</span></p> : <p className="text-soft">{t('এখন কেউ দেখতে পারে না।', 'Nobody can look now.')}</p>}
+        <button className={`${d.until ? 'can' : 'do'} justify-self-start`} disabled={busy} onClick={() => set(!d.until)}>{d.until ? t('এখনই বন্ধ করুন', 'Stop it now') : t('২৪ ঘণ্টার অনুমতি দিন', 'Allow for 24 hours')}</button>
+        {d.phone && <p className="border-t border-line pt-3">{t('ফোন: ', 'Phone: ')}<a className="num font-semibold underline" href={`tel:${d.phone}`}>{digits(d.phone)}</a></p>}</div>
+        {d.past.length > 0 && <table className="grid-table mt-6 max-w-2xl bg-sheet"><thead><tr><th>{t('কবে', 'When')}</th><th>{t('পর্যন্ত', 'Until')}</th><th>{t('কে দিয়েছেন', 'Allowed by')}</th><th>{t('কতবার দেখা হয়েছে', 'Times opened')}</th></tr></thead><tbody>{d.past.map((p) => <tr key={p.at}><td className="num">{when(p.at)}</td><td className="num">{when(p.until)}</td><td>{p.by}</td><td className="num">{digits(p.looked)}</td></tr>)}</tbody></table>}</>;
+}
 function SerialPage() {
     const all = useAll(), link = (all.data as any)?.serial_page as string | undefined;
     return link ? <div className="mt-6 bg-sheet p-5"><h3 className="mb-1 text-m">{t('রোগীর সিরিয়াল নেওয়ার পাতা', 'Page where patients take a serial')}</h3><p className="mb-2 text-soft">{t('যে ডাক্তারের "অনলাইনে সিরিয়াল" চালু, শুধু তাঁকেই দেখা যাবে। লিংকটি ফেসবুক পাতায় বা দরজায় QR করে দিতে পারেন।', 'Only doctors with online serials are shown. Put the link on your Facebook page or by the door.')}</p><div className="flex gap-2"><input readOnly className="in num" aria-label={t('লিংক', 'Link')} value={link} onFocus={(e) => e.target.select()} /><button className="can" onClick={() => navigator.clipboard.writeText(link).then(() => tell(t('কপি হয়েছে', 'Copied')))}>{t('কপি', 'Copy')}</button></div></div> : null;

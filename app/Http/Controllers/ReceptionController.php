@@ -2,11 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Domain\Digits;
 use App\Domain\Money;
 use App\Exceptions\Refused;
 use App\Http\Middleware\Shell;
 use App\Models\Ask;
 use App\Models\Bill;
+use App\Models\Branch;
+use App\Models\Card;
 use App\Models\Corporate;
 use App\Models\Order;
 use App\Models\Patient;
@@ -15,10 +18,13 @@ use App\Models\Sample;
 use App\Models\Shift;
 use App\Services\Access;
 use App\Services\BillDesk;
+use App\Services\Channels;
+use App\Services\Messenger;
 use App\Services\PatientDesk;
 use App\Services\PriceList;
 use App\Services\Queue;
 use App\Services\ShiftDesk;
+use App\Support\Path;
 use App\Support\Search;
 use App\Support\Tenant;
 use App\Support\Trail;
@@ -95,13 +101,13 @@ class ReceptionController extends Controller
     {
         $data = $request->validate(['referrer_id' => 'required|integer', 'items' => 'required|array|min:1|max:60', 'items.*.type' => 'required|in:test,panel', 'items.*.id' => 'required|integer', 'price_list' => 'nullable|string', 'corporate_id' => 'nullable|integer']);
 
-        return response()->json(['amount' => app(BillDesk::class)->giftFor(array_filter($data, fn ($v) => $v !== null), Shell::counter($request)?->branch_id ?? \App\Models\Branch::value('id'))]);
+        return response()->json(['amount' => app(BillDesk::class)->giftFor(array_filter($data, fn ($v) => $v !== null), Shell::counter($request)?->branch_id ?? Branch::value('id'))]);
     }
 
     /** The percentage of a card, so the sum on the screen is the one the server will reach. */
     public function card(string $code): JsonResponse
     {
-        $card = \App\Models\Card::where('code', strtoupper(trim($code)))->where('active', true)->first() ?? throw new Refused('এই নম্বরের কার্ড নেই বা বন্ধ করা হয়েছে।', 'CARD', status: 404);
+        $card = Card::where('code', strtoupper(trim($code)))->where('active', true)->first() ?? throw new Refused('এই নম্বরের কার্ড নেই বা বন্ধ করা হয়েছে।', 'CARD', status: 404);
         $card->until->endOfDay()->isPast() && throw new Refused('কার্ডের মেয়াদ শেষ।', 'CARD_ENDED');
 
         return response()->json(['percent' => rtrim(rtrim((string) $card->percent, '0'), '.'), 'name' => $card->name]);
@@ -166,13 +172,11 @@ class ReceptionController extends Controller
     private function share(Bill $bill): ?array
     {
         $org = Tenant::org();
-        if (! $org->setting('whatsapp_share') || $bill->patient->phone === null || $bill->practice) {
+        if (! Channels::open($org, Channels::SHARE) || ! $org->setting('whatsapp_share') || $bill->patient->phone === null || $bill->practice) {
             return null;
         }
-        $link = route('patient.link', $bill->link_token);
 
-        return ['phone' => '88'.$bill->patient->phone, 'receipt' => "{$org->name}\nবিল নম্বর: {$bill->no}\nমোট ".Money::show($bill->net).', বাকি '.Money::show($bill->due())."\n$link", 'ready' => "{$org->name}\nবিল নম্বর {$bill->no}: আপনার রিপোর্ট তৈরি।\n$link\nখুলতে ফোনের শেষ ৪ সংখ্যা ও রসিদের কোড লাগবে।",
-            'due' => "{$org->name}\nবিল নম্বর {$bill->no}: বাকি ".Money::show($bill->due()).'।'];
+        return Messenger::words($bill);
     }
 
     public function pay(Request $request, int $id): JsonResponse
@@ -218,7 +222,7 @@ class ReceptionController extends Controller
 
     public function find(Request $request): JsonResponse
     {
-        $q = trim(\App\Domain\Digits::en((string) $request->query('q')));
+        $q = trim(Digits::en((string) $request->query('q')));
         if (mb_strlen($q) < 2) {
             return response()->json([]);
         }
@@ -226,7 +230,7 @@ class ReceptionController extends Controller
             : Bill::whereIn('patient_id', Search::patients($q)->pluck('id')));
 
         return response()->json($bills->with(['patient', 'orders.test', 'orders.sample'])->orderByDesc('id')->limit(8)->get()->map(fn (Bill $b) => ['id' => $b->id, 'no' => $b->no, 'patient' => $b->patient->brief(), 'due' => $b->due(), 'day' => $b->day->format('Y-m-d'), 'promised_at' => $b->promised_at?->toIso8601String(),
-            'tests' => $b->orders->where('state', '!=', 'cancelled')->map(fn (Order $o) => ['id' => $o->id, 'name' => $this->testName($o->test)] + \App\Support\Path::of($o))->values()]));
+            'tests' => $b->orders->where('state', '!=', 'cancelled')->map(fn (Order $o) => ['id' => $o->id, 'name' => $this->testName($o->test)] + Path::of($o))->values()]));
     }
 
     // ------------------------------------------------------------------ the shift
@@ -256,7 +260,7 @@ class ReceptionController extends Controller
 
     private function place(Request $request): int
     {
-        return Shell::counter($request)?->branch_id ?? Tenant::member()->branch_id ?? \App\Models\Branch::orderBy('id')->firstOrFail()->id;
+        return Shell::counter($request)?->branch_id ?? Tenant::member()->branch_id ?? Branch::orderBy('id')->firstOrFail()->id;
     }
 
     public function queue(Request $request): JsonResponse

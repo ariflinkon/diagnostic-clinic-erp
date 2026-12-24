@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\Refused;
 use App\Models\Bill;
+use App\Models\Branch;
 use App\Models\Licence;
 use App\Models\Patient;
 use App\Models\Report;
@@ -64,7 +65,7 @@ class LawController extends Controller
 
     public function fees(Request $request): Response
     {
-        $branch = $request->integer('branch') ?: \App\Models\Branch::orderBy('id')->value('id');
+        $branch = $request->integer('branch') ?: Branch::orderBy('id')->value('id');
 
         return $this->file(app(Paper::class)->page('paper.fees', ['groups' => PriceList::board($branch), 'day' => now()], 'পরীক্ষার ফি'), 'fees.pdf');
     }

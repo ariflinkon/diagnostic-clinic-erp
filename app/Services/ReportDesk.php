@@ -4,11 +4,14 @@ namespace App\Services;
 
 use App\Domain\FetalSex;
 use App\Domain\Flow;
+use App\Domain\ResultValue;
 use App\Exceptions\Refused;
+use App\Models\Bill;
 use App\Models\Culture;
 use App\Models\Delivery;
 use App\Models\Member;
 use App\Models\Order;
+use App\Models\OutsideJob;
 use App\Models\Report;
 use App\Models\Result;
 use App\Models\Rule;
@@ -104,6 +107,7 @@ final class ReportDesk
             $report = $this->write($order, $signing, $me, Series::next('next_report'), 1);
             app(DoctorDesk::class)->earnReading($order, $me);
             Trail::note($order, 'approved', ['report' => $report->id]);
+            self::tell($report);
 
             return $report;
         });
@@ -208,7 +212,7 @@ final class ReportDesk
         $rows = [];
         $results = $order->results()->where('current', true)->with(['field', 'machine'])->get()->sortBy('field.sort');
         foreach ($results as $r) {
-            $rows[] = ['code' => $r->field->code, 'name' => $r->field->name, 'heading' => $r->field->heading, 'value' => \App\Domain\ResultValue::show($r->value, $r->field->decimals), 'unit' => $r->unit, 'flag' => $r->flag, 'kind' => $r->field->kind,
+            $rows[] = ['code' => $r->field->code, 'name' => $r->field->name, 'heading' => $r->field->heading, 'value' => ResultValue::show($r->value, $r->field->decimals), 'unit' => $r->unit, 'flag' => $r->flag, 'kind' => $r->field->kind,
                 'range' => $r->range === null ? null : array_intersect_key($r->range, array_flip(['low', 'high', 'crit_low', 'crit_high', 'source'])), 'source' => $r->source, 'machine' => $r->machine?->name, 'formula' => $r->formula === null ? null : $r->formula, 'note' => $r->formula !== null ? $r->note : null,
                 'before' => app(LabDesk::class)->history($r->field, $order, 4)->filter(fn (Result $b) => $b->unit === $r->unit)->map(fn (Result $b) => ['value' => $b->value, 'at' => $b->sample_at->format('Y-m-d'), 'same_method' => $b->method === $r->method])->values()->all()];
         }
@@ -222,7 +226,7 @@ final class ReportDesk
             'patient' => ['name' => $patient->name, 'code' => $patient->code, 'age' => $patient->age($at, 'en'), 'sex' => $patient->sex], 'bill' => $order->bill->no,
             'sample' => $order->sample === null ? null : ['barcode' => $order->sample->barcode, 'specimen' => $order->sample->specimen, 'taken_at' => $order->sample->taken_at?->format('Y-m-d H:i'), 'received_at' => $order->sample->received_at?->format('Y-m-d H:i')],
             'test' => ['code' => $order->test->code, 'name' => $order->test->name, 'dept' => $order->test->dept, 'method' => $order->test->method, 'secret' => $order->test->secret],
-            'outside' => $order->outside_id === null ? null : \App\Models\OutsideJob::with('lab')->find($order->outside_id)?->lab->name,
+            'outside' => $order->outside_id === null ? null : OutsideJob::with('lab')->find($order->outside_id)?->lab->name,
             'rows' => $rows, 'comment' => $order->comment, 'approved_at' => now()->format('Y-m-d H:i'), 'rule' => Rule::at('signature'),
             'signers' => ($signers ?? new Collection)->map(fn (Member $m) => ['name' => $m->name, 'title' => $m->title, 'degrees' => $m->degrees, 'bmdc' => $m->bmdc_no])->values()->all(),
         ];
@@ -261,6 +265,14 @@ final class ReportDesk
         });
     }
 
+    /** Once the last report of a bill can be read or collected, and never before. */
+    private static function tell(Report $report): void
+    {
+        $bill = Bill::with(['orders', 'patient'])->findOrFail($report->bill_id);
+        $done = Report::where('bill_id', $bill->id)->get()->filter(fn (Report $r) => $r->state !== 'approved' || ($r->snapshot['rule']['electronic'] ?? false))->pluck('order_id');
+        $bill->orders->where('state', '!=', 'cancelled')->every(fn ($o) => $done->contains($o->id)) && Messenger::about($bill, 'ready');
+    }
+
     private function step(Report $report, string $to, array $set): Report
     {
         return DB::transaction(function () use ($report, $to, $set) {
@@ -268,6 +280,7 @@ final class ReportDesk
             Flow::can('report', $report->state, $to) || throw new Refused('এই রিপোর্ট এখন এই ধাপে যেতে পারে না।', 'STATE', ['state' => $report->state], 409);
             $report->update($set + ['state' => $to]);
             Trail::note($report->order, "report_$to");
+            in_array($to, ['signed', 'scanned'], true) && self::tell($report);
 
             return $report;
         });

@@ -18,6 +18,9 @@ final class Access
         if ($org->is_demo) {
             return ['state' => 'active', 'ends_at' => null, 'trial' => false, 'plan' => 'demo'];
         }
+        if ($org->suspended_at !== null) {
+            return ['state' => 'ended', 'ends_at' => $a['ends_at'] ?? null, 'trial' => false, 'plan' => $a['plan'] ?? null];
+        }
         if ($a === null) {
             return ['state' => 'none', 'ends_at' => null, 'trial' => false, 'plan' => null];
         }

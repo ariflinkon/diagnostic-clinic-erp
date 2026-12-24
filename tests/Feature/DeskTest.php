@@ -10,10 +10,15 @@ use App\Models\Critical;
 use App\Models\Member;
 use App\Models\Order;
 use App\Models\Org;
+use App\Models\Patient;
+use App\Models\Range;
 use App\Models\Report;
 use App\Models\Rule;
 use App\Models\User;
+use App\Services\BillDesk;
 use App\Services\ReportDesk;
+use App\Support\Files;
+use App\Support\Sheet;
 use App\Support\Tenant;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -52,7 +57,7 @@ class DeskTest extends TestCase
 
     private function order_(array $codes, array $more = []): array
     {
-        return $more + ['uuid' => (string) Str::uuid(), 'patient' => ['name' => 'রহিমা বেগম', 'phone' => '০১৭১২৩৪৫৬৭৮', 'age' => '৩৪', 'sex' => 'female', 'new_for_sure' => true], 'items' => array_map(fn ($c) => ['type' => 'test', 'id' => $this->testRow($c)->id], $codes)];
+        return $more + ['uuid' => (string) Str::uuid(), 'patient' => ['name' => 'রহিমা বেগম', 'phone' => '০১৭১২৩৪৫৬৭৮', 'age' => '৩৪', 'sex' => 'female', 'new_for_sure' => true], 'items' => array_map(fn ($c) => ['type' => 'test', 'id' => $this->oneTest($c)->id], $codes)];
     }
 
     public function test_test_01_over_http(): void
@@ -122,8 +127,8 @@ class DeskTest extends TestCase
         $this->verified($bill2, 'cre', ['CREA' => '1.1']);
         $report = app(ReportDesk::class)->approve($this->order($bill, 'cbc'), self::PIN);
         $other = app(ReportDesk::class)->approve($this->order($bill2, 'cre'), self::PIN);
-        app(ReportDesk::class)->scanned($report, \App\Support\Files::write('%PDF-1.4 signed', 'scans', 'pdf'));
-        app(ReportDesk::class)->scanned($other, \App\Support\Files::write('%PDF-1.4 other', 'scans', 'pdf'));
+        app(ReportDesk::class)->scanned($report, Files::write('%PDF-1.4 signed', 'scans', 'pdf'));
+        app(ReportDesk::class)->scanned($other, Files::write('%PDF-1.4 other', 'scans', 'pdf'));
         [$token, $code] = [$bill->link_token, $bill->receipt_code];
         $this->assertGreaterThanOrEqual(22, strlen($token));
         $this->assertStringNotContainsString($token, json_encode(\DB::table('bills')->get()));
@@ -149,7 +154,7 @@ class DeskTest extends TestCase
         // A new link works, the old one does not.
         $this->as($signer);
         $old = $bill2->link_token;
-        app(\App\Services\BillDesk::class)->newLink($bill2->refresh());
+        app(BillDesk::class)->newLink($bill2->refresh());
         Tenant::leave();
         $this->get("/r/$old")->assertNotFound();
         $this->get("/r/{$bill2->link_token}")->assertOk();
@@ -258,13 +263,13 @@ class DeskTest extends TestCase
         [$tech, $signer] = [$this->member(['technologist']), $this->signer()];
         $field = $this->field('HGB', 'cbc');
         $this->at($tech)->postJson("/api/fields/$field->id/ranges", ['from_days' => 0, 'low' => '১২', 'high' => '16', 'source' => 'Kit leaflet'])->assertOk();
-        $id = \App\Models\Range::first()->id;
+        $id = Range::first()->id;
         $this->postJson("/api/ranges/$id/approve")->assertForbidden();
         $this->at($this->owner)->postJson("/api/ranges/$id/approve")->assertForbidden();
         $this->at($signer)->postJson("/api/ranges/$id/approve")->assertOk()->assertJsonPath('fields.0.problems', []);
         $this->postJson("/api/fields/$field->id/ranges", ['from_days' => 0, 'low' => '16', 'high' => '12', 'source' => 'Kit leaflet'])->assertStatus(422)->assertJson(['reason' => 'ORDER']);
         $this->postJson("/api/fields/$field->id/ranges", ['from_days' => 100, 'low' => '11', 'source' => 'Kit leaflet'])->assertOk();
-        $this->postJson('/api/ranges/'.\App\Models\Range::latest('id')->first()->id.'/approve')->assertStatus(422)->assertJson(['reason' => 'OVERLAP']);
+        $this->postJson('/api/ranges/'.Range::latest('id')->first()->id.'/approve')->assertStatus(422)->assertJson(['reason' => 'OVERLAP']);
         $this->at($this->owner)->postJson('/api/settings', ['settings' => ['delta_percent' => '20']])->assertForbidden();
     }
 
@@ -284,7 +289,7 @@ class DeskTest extends TestCase
         $this->at($this->member(['reception']))->getJson('/api/things/members')->assertForbidden();
         // A price above the government's limit.
         Rule::create(['key' => 'price_cap', 'value' => ['cbc' => 30000], 'starts_on' => '2020-01-01']);
-        $this->at($this->owner)->postJson('/api/prices', ['prices' => [['type' => 'test', 'id' => $this->testRow('cbc')->id, 'amount' => 40000]]])->assertStatus(422)->assertJson(['reason' => 'PRICE_CAP']);
+        $this->at($this->owner)->postJson('/api/prices', ['prices' => [['type' => 'test', 'id' => $this->oneTest('cbc')->id, 'amount' => 40000]]])->assertStatus(422)->assertJson(['reason' => 'PRICE_CAP']);
         // A test outside the licence.
         $this->postJson('/api/things/licences', ['kind' => 'dghs', 'ends_on' => now()->addYear()->format('Y-m-d'), 'categories' => ['pathology']])->assertCreated();
         $this->postJson('/api/things/tests', ['code' => 'ct-x', 'name' => 'CT', 'dept' => 'ct', 'kind' => 'imaging', 'minutes' => 10, 'run_days' => '1234567', 'licence_category' => 'ct', 'active' => true])->assertStatus(422)->assertJson(['reason' => 'LICENCE']);
@@ -305,13 +310,13 @@ class DeskTest extends TestCase
 
     public function test_old_patients_come_from_excel_and_go_back(): void
     {
-        $sheet = \App\Support\Sheet::write(['রোগী' => [['নাম', 'মোবাইল', 'বয়স', 'লিঙ্গ'], ['করিম', '01711111111', '৪০', 'পুরুষ'], ['iwngv †eMg', '1722222222', '30', 'F'], ['ভুল', '123', '20', ''], ['', '01733333333', '', '']]]);
+        $sheet = Sheet::write(['রোগী' => [['নাম', 'মোবাইল', 'বয়স', 'লিঙ্গ'], ['করিম', '01711111111', '৪০', 'পুরুষ'], ['iwngv †eMg', '1722222222', '30', 'F'], ['ভুল', '123', '20', ''], ['', '01733333333', '', '']]]);
         $this->at($this->owner);
         $read = $this->post('/api/imports', ['kind' => 'patients', 'file' => UploadedFile::fake()->createWithContent('old.xlsx', $sheet)], ['Accept' => 'application/json'])->assertCreated()->assertJson(['guess' => ['name' => 0, 'phone' => 1, 'age' => 2, 'sex' => 3], 'count' => 4, 'bijoy' => true])->json();
         $this->postJson("/api/imports/{$read['id']}/run", ['map' => $read['guess'], 'bijoy' => true])->assertOk()->assertJson(['made' => 2, 'bad' => 2]);
-        $this->assertSame(['রহিমা বেগম', '01722222222'], [\App\Models\Patient::latest('id')->first()->name, \App\Models\Patient::latest('id')->first()->phone]);
+        $this->assertSame(['রহিমা বেগম', '01722222222'], [Patient::latest('id')->first()->name, Patient::latest('id')->first()->phone]);
         $this->postJson("/api/imports/{$read['id']}/undo")->assertOk()->assertJson(['kept' => 0]);
-        $this->assertSame(0, \App\Models\Patient::count());
+        $this->assertSame(0, Patient::count());
     }
 
     public function test_the_connector_of_a_machine_can_only_hand_in(): void

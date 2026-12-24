@@ -13,6 +13,7 @@ use App\Models\Notice;
 use App\Models\Order;
 use App\Models\Patient;
 use App\Models\Result;
+use App\Models\Rule;
 use App\Models\Waste;
 use App\Models\Wish;
 use App\Support\Files;
@@ -20,6 +21,7 @@ use App\Support\Tenant;
 use App\Support\Things;
 use App\Support\Trail;
 use Illuminate\Support\Facades\DB;
+use Mpdf\Mpdf;
 use setasign\Fpdi\PdfParser\StreamReader;
 
 /** What an inspector asks for and what a patient may ask for. None of it is legal advice, and no rule is written into the code. */
@@ -37,6 +39,9 @@ final class LawDesk
         $rows = Licence::all()->sortByDesc('ends_on')->unique('kind')->map(fn ($l) => ['licence', $kinds[$l->kind] ?? $l->kind, $l->ends_on]);
         $rows = $rows->concat(Member::where('active', true)->whereNotNull('bmdc_until')->get()->map(fn ($m) => ['bmdc', $m->name, $m->bmdc_until]));
         $rows = $rows->concat(Machine::where('active', true)->whereNotNull('calibrate_by')->get()->map(fn ($m) => ['calibration', $m->name, $m->calibrate_by]));
+
+        // A rule of the country that starts soon, so that nobody is surprised on the day.
+        $rows = $rows->concat(Rule::where('starts_on', '>', now()->format('Y-m-d'))->orderBy('starts_on')->get()->map(fn ($r) => ['rule', $r->note, $r->starts_on]));
 
         return $rows->map(function ($r) {
             $days = (int) floor(now()->startOfDay()->diffInDays($r[2]->copy()->startOfDay(), false));
@@ -125,7 +130,7 @@ final class LawDesk
     }
 
     /** @param list<array{0: string, 1: string, 2?: string}> $papers */
-    public static function add(\Mpdf\Mpdf $pdf, array $papers): void
+    public static function add(Mpdf $pdf, array $papers): void
     {
         foreach ($papers as $p) {
             if ($p[0] === 'image') {

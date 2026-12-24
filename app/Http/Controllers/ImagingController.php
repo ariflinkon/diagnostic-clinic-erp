@@ -18,6 +18,7 @@ use App\Support\Trail;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Validator;
 
 class ImagingController extends Controller
 {
@@ -88,7 +89,7 @@ class ImagingController extends Controller
 
     public static function written(Request $request): array
     {
-        return \Illuminate\Support\Facades\Validator::validate($request->post(), ['sections' => 'required|array|max:30', 'sections.*.title' => 'nullable|string|max:120', 'sections.*.text' => 'nullable|string|max:5000', 'measures' => 'array|max:40', 'measures.*' => 'nullable|string|max:30', 'template_id' => 'nullable|integer', 'seen_all' => 'boolean', 'comment' => 'nullable|string|max:3000', 'pacs_id' => 'nullable|string|max:120',
+        return Validator::validate($request->post(), ['sections' => 'required|array|max:30', 'sections.*.title' => 'nullable|string|max:120', 'sections.*.text' => 'nullable|string|max:5000', 'measures' => 'array|max:40', 'measures.*' => 'nullable|string|max:30', 'template_id' => 'nullable|integer', 'seen_all' => 'boolean', 'comment' => 'nullable|string|max:3000', 'pacs_id' => 'nullable|string|max:120',
             'pregnancy' => 'nullable|array', 'pregnancy.basis' => 'required_with:pregnancy|in:lmp,scan', 'pregnancy.lmp' => 'nullable|date|before_or_equal:today', 'pregnancy.scan_on' => 'nullable|date|before_or_equal:today', 'pregnancy.weeks' => 'nullable|integer', 'pregnancy.days' => 'nullable|integer|min:0|max:6']);
     }
 

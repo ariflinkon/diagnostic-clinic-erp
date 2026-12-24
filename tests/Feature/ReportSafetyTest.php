@@ -6,12 +6,14 @@ use App\Models\Control;
 use App\Models\Critical;
 use App\Models\Machine;
 use App\Models\MachineResult;
+use App\Models\Member;
 use App\Models\Report;
 use App\Models\Result;
 use App\Models\Rule;
 use App\Services\CriticalDesk;
 use App\Services\LabDesk;
 use App\Services\MachineDesk;
+use App\Services\PriceList;
 use App\Services\QcDesk;
 use App\Services\ReportDesk;
 use App\Services\SampleDesk;
@@ -36,7 +38,7 @@ class ReportSafetyTest extends TestCase
         $this->org();
         $this->range('HGB', 'hb', ['from_days' => 0, 'to_days' => 14, 'low' => '1', 'high' => '2']);
         $this->range('HGB', 'hb', ['from_days' => 15, 'to_days' => null, 'low' => '3', 'high' => '4']);
-        \App\Services\PriceList::set('test', $this->testRow('hb')->id, 100);
+        PriceList::set('test', $this->oneTest('hb')->id, 100);
         $this->as($this->signer());
         $bill = $this->bill(['hb'], ['patient' => ['name' => 'Baby Demo', 'born_on' => '2026-12-24', 'sex' => 'male']]);
         $this->receive($bill);
@@ -158,7 +160,7 @@ class ReportSafetyTest extends TestCase
         Rule::create(['key' => 'signature', 'value' => ['signers' => 2, 'registered' => 2], 'starts_on' => now()->format('Y-m-d'), 'source' => 'Test']);
         $this->refused('BMDC', fn () => $this->desk()->approve($orders[1], self::PIN, [$chemist->id, $doctor->id]));
         $this->assertSame([1, ReportDesk::hash($first->snapshot)], [$first->refresh()->snapshot['rule']['registered'], $first->hash]);
-        $this->as(Tenant::run(Tenant::org(), fn () => \App\Models\Member::where('user_id', Tenant::org()->owner_id)->first()));
+        $this->as(Tenant::run(Tenant::org(), fn () => Member::where('user_id', Tenant::org()->owner_id)->first()));
         $this->refused('FORBIDDEN', fn () => $this->desk()->approve($orders[2], self::PIN));
     }
 

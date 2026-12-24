@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Domain\Money;
 use App\Exceptions\Refused;
 use App\Models\Bill;
+use App\Models\Entry;
 use App\Models\Order;
 use App\Models\ReferralFee;
 use App\Models\ReferralRule;
@@ -59,7 +60,7 @@ final class ReferralDesk
     {
         $fee = ReferralFee::where('order_id', $order->id)->where('amount', '>', 0)->first();
         if ($fee !== null) {
-            Ledger::reverse(\App\Models\Entry::findOrFail($fee->entry_id), 'বাতিল টেস্ট');
+            Ledger::reverse(Entry::findOrFail($fee->entry_id), 'বাতিল টেস্ট');
             $fee->update(['amount' => 0]);
         }
     }

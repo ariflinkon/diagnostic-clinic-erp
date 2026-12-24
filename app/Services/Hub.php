@@ -68,10 +68,18 @@ final class Hub
         // Noted first, so a silent website is not asked on every page.
         $org->forceFill(['access_at' => now()])->save();
         try {
-            $org->forceFill(['access' => self::call('access', ['user' => $org->owner->hub_id], 3)['access']])->save();
+            self::store($org, self::call('access', ['user' => $org->owner->hub_id], 3)['access'] ?? null);
         } catch (Throwable $e) {
             Log::info('The website did not answer about a licence: '.$e::class);
         }
+    }
+
+    /** @param array<string, mixed>|null $access as the website tells it */
+    public static function store(Org $org, ?array $access): void
+    {
+        $running = (bool) ($access['active'] ?? false);
+        $trial = (bool) ($access['trial'] ?? false);
+        $org->forceFill(['access' => $access, 'access_at' => now(), 'tried_at' => $org->tried_at ?? ($running && $trial ? now() : null), 'paid_at' => $org->paid_at ?? ($running && ! $trial ? now() : null)])->save();
     }
 
     private static function secret(): string

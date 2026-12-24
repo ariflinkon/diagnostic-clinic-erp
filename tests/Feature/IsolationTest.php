@@ -19,7 +19,7 @@ class IsolationTest extends TestCase
     use RefreshDatabase;
 
     /** Tables without an organisation, and why. A new table that is not here needs org_id. */
-    private const SHARED = ['migrations', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'sessions', 'users', 'orgs', 'rules', 'platform_settings', 'platform_log'];
+    private const SHARED = ['migrations', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'sessions', 'users', 'orgs', 'rules', 'platform_settings', 'platform_log', 'platform_files'];
 
     public function test_every_table_and_model_belongs_to_an_organisation(): void
     {

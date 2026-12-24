@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Exceptions\Refused;
+use Illuminate\Http\Response;
 use ZipArchive;
 
 /** Excel files, read and written with what every PHP has. */
@@ -108,7 +109,7 @@ final class Sheet
         return $bytes;
     }
 
-    public static function answer(string $bytes, string $name): \Illuminate\Http\Response
+    public static function answer(string $bytes, string $name): Response
     {
         return response($bytes)->withHeaders(['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition' => 'attachment; filename="'.$name.'.xlsx"', 'Cache-Control' => 'no-store']);
     }

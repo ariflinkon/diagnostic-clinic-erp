@@ -7,12 +7,16 @@ use App\Domain\Digits;
 use App\Domain\Money;
 use App\Domain\Phone;
 use App\Exceptions\Refused;
+use App\Models\Admission;
 use App\Models\Bill;
 use App\Models\Import;
 use App\Models\Order;
 use App\Models\Patient;
 use App\Models\Price;
+use App\Models\Serial;
 use App\Models\Test;
+use App\Models\TestField;
+use App\Models\Visit;
 use App\Support\Catalogue;
 use App\Support\Search;
 use App\Support\Sheet;
@@ -123,14 +127,14 @@ final class Importer
         DB::transaction(function () use ($import, &$kept) {
             foreach (array_chunk($import->made ?? [], 500) as $ids) {
                 if ($import->kind === 'patients') {
-                    $used = [...Bill::whereIn('patient_id', $ids)->pluck('patient_id')->all(), ...\App\Models\Visit::whereIn('patient_id', $ids)->pluck('patient_id')->all(), ...\App\Models\Serial::whereIn('patient_id', $ids)->pluck('patient_id')->all(), ...\App\Models\Admission::whereIn('patient_id', $ids)->pluck('patient_id')->all(), ...Patient::whereIn('merged_into', $ids)->pluck('merged_into')->all()];
+                    $used = [...Bill::whereIn('patient_id', $ids)->pluck('patient_id')->all(), ...Visit::whereIn('patient_id', $ids)->pluck('patient_id')->all(), ...Serial::whereIn('patient_id', $ids)->pluck('patient_id')->all(), ...Admission::whereIn('patient_id', $ids)->pluck('patient_id')->all(), ...Patient::whereIn('merged_into', $ids)->pluck('merged_into')->all()];
                     $free = array_diff($ids, $used);
                     DB::table('patient_tokens')->where('org_id', Tenant::id())->whereIn('patient_id', $free)->delete();
                     Patient::whereIn('id', $free)->delete();
                 } elseif ($import->kind === 'tests') {
                     $free = array_diff($ids, Order::whereIn('test_id', $ids)->pluck('test_id')->all());
                     Price::where('item_type', 'test')->whereIn('item_id', $free)->delete();
-                    \App\Models\TestField::whereIn('test_id', $free)->doesntHave('ranges')->delete();
+                    TestField::whereIn('test_id', $free)->doesntHave('ranges')->delete();
                     Test::whereIn('id', $free)->doesntHave('fields')->delete();
                 } else {
                     $free = $ids;

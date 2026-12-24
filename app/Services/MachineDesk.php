@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Domain\Analyzer\Astm;
 use App\Domain\Analyzer\Hl7;
+use App\Domain\Number;
 use App\Domain\Units;
 use App\Exceptions\Refused;
 use App\Models\Machine;
@@ -67,7 +68,7 @@ final class MachineDesk
                     $field = $to === null ? null : $order->test->fields->firstWhere('code', $to['field']);
                     if ($field !== null && $field->formula === null) {
                         $factor = $to['factor'] ?? '1';
-                        $values[$field->code] = $factor === '1' || ! \App\Domain\Number::valid($result['value']) ? $result['value'] : Units::convert($result['value'], $factor, $to['decimals'] ?? $field->decimals ?? 2);
+                        $values[$field->code] = $factor === '1' || ! Number::valid($result['value']) ? $result['value'] : Units::convert($result['value'], $factor, $to['decimals'] ?? $field->decimals ?? 2);
                     }
                 }
                 if ($values !== []) {

@@ -63,9 +63,9 @@ class MoneyTest extends TestCase
     public function test_a_test_inside_a_panel_is_charged_and_done_once(): void
     {
         $this->org();
-        $panel = Panel::create(['code' => 'mini', 'name' => 'Mini', 'test_ids' => [$this->testRow('cbc')->id, $this->testRow('cre')->id]]);
+        $panel = Panel::create(['code' => 'mini', 'name' => 'Mini', 'test_ids' => [$this->oneTest('cbc')->id, $this->oneTest('cre')->id]]);
         PriceList::set('panel', $panel->id, 60000);
-        $bill = $this->bill([], ['items' => [['type' => 'test', 'id' => $this->testRow('cbc')->id], ['type' => 'panel', 'id' => $panel->id], ['type' => 'test', 'id' => $this->testRow('esr')->id]]]);
+        $bill = $this->bill([], ['items' => [['type' => 'test', 'id' => $this->oneTest('cbc')->id], ['type' => 'panel', 'id' => $panel->id], ['type' => 'test', 'id' => $this->oneTest('esr')->id]]]);
         $this->assertSame([80000, 3], [$bill->net, $bill->orders()->count()]);
         // CBC and ESR share a tube, creatinine has its own.
         $this->assertSame(2, $bill->samples()->count());
@@ -75,7 +75,7 @@ class MoneyTest extends TestCase
     public function test_the_price_of_the_day_and_the_limit_of_the_government(): void
     {
         $this->org();
-        $cbc = $this->testRow('cbc')->id;
+        $cbc = $this->oneTest('cbc')->id;
         PriceList::set('test', $cbc, 50000, from: now()->addDay()->format('Y-m-d'));
         $this->assertSame([40000, 50000], [PriceList::of('test', $cbc), PriceList::of('test', $cbc, day: now()->addDay()->format('Y-m-d'))]);
         Rule::create(['key' => 'price_cap', 'value' => ['cbc' => 30000], 'starts_on' => now()->format('Y-m-d'), 'source' => 'Test']);

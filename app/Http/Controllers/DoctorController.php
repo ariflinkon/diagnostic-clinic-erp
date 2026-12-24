@@ -13,6 +13,7 @@ use App\Models\Test;
 use App\Models\Visit;
 use App\Services\DoctorDesk;
 use App\Services\Paper;
+use App\Services\PatientDesk;
 use App\Support\Path;
 use App\Support\Tenant;
 use App\Support\Trail;
@@ -50,7 +51,7 @@ class DoctorController extends Controller
     {
         $data = $request->validate(['uuid' => 'required|uuid', 'doctor_id' => 'required|integer', 'patient_id' => 'nullable|integer', 'patient' => 'required_without:patient_id|array', 'day' => 'required|date_format:Y-m-d', 'kind' => 'nullable|in:new,old,report,free', 'over' => 'boolean',
             'patient.name' => 'required_with:patient|string|max:120', 'patient.phone' => 'nullable|string|max:20', 'patient.sex' => 'nullable|in:male,female,other', 'patient.age' => 'nullable|string|max:12', 'patient.new_for_sure' => 'boolean']);
-        $patient = isset($data['patient_id']) ? Patient::whereNull('merged_into')->findOrFail($data['patient_id']) : app(\App\Services\PatientDesk::class)->create($data['patient']);
+        $patient = isset($data['patient_id']) ? Patient::whereNull('merged_into')->findOrFail($data['patient_id']) : app(PatientDesk::class)->create($data['patient']);
 
         return response()->json($this->row($this->desk->book(Doctor::findOrFail($data['doctor_id']), $patient, $data)->load(['patient', 'bill'])), 201);
     }
