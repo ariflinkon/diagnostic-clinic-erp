@@ -81,7 +81,14 @@ class SiteTest extends TestCase
     public function a_new_customer_answers_two_questions_and_gets_one_centre(): void
     {
         $who = ['user' => ['id' => 501, 'name' => 'Karim', 'email' => 'k@example.com', 'locale' => 'bn'], 'access' => null, 'locale' => 'bn'];
-        $this->site('setup', $who)->assertJsonPath('ready', false)->assertJsonPath('fields.1.name', 'kind');
+        foreach (['bn', 'en'] as $locale) {
+            $asked = $this->site('setup', ['locale' => $locale] + $who)->assertJsonPath('ready', false)->json('fields');
+            // The website asks for the company itself, and draws each option from its value and label.
+            $this->assertSame(['kind'], array_column($asked, 'name'));
+            $this->assertTrue(array_is_list($asked[0]['options']));
+            $this->assertEqualsCanonicalizing(Org::KINDS, array_column($asked[0]['options'], 'value'));
+            $this->assertCount(count(Org::KINDS), array_filter(array_column($asked[0]['options'], 'label')));
+        }
         $this->site('setup/save', $who + ['answers' => ['company' => '', 'kind' => 'lab']])->assertStatus(422)->assertJsonValidationErrors('answers.company');
         foreach ([1, 2] as $_) {
             $this->site('setup/save', $who + ['answers' => ['company' => 'করিম ল্যাব', 'kind' => 'lab']])->assertOk();

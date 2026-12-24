@@ -26,10 +26,12 @@ class SiteController extends Controller
         }
         $en = $request->input('locale') === 'en';
 
+        $kinds = ['diagnostic' => ['ডায়াগনস্টিক সেন্টার', 'Diagnostic centre'], 'lab' => ['শুধু ল্যাব', 'Laboratory only'], 'chamber' => ['ডাক্তারের চেম্বার', 'Doctor\'s chamber'], 'both' => ['ডায়াগনস্টিক ও ক্লিনিক', 'Diagnostic centre and clinic'], 'clinic' => ['শুধু ক্লিনিক', 'Clinic only']];
+
+        // The website asks for the name itself, as "company". Options are a list there, not a map.
         return response()->json(['ready' => false, 'member' => $member, 'fields' => [
-            ['name' => 'company', 'type' => 'text', 'label' => $en ? 'Name of the centre' : 'প্রতিষ্ঠানের নাম', 'max' => 120, 'hint' => $en ? 'As it stands on reports and bills. You can change it later.' : 'রিপোর্ট ও রসিদে যেভাবে ছাপা হবে। পরে বদলানো যাবে।'],
-            ['name' => 'kind', 'type' => 'choice', 'label' => $en ? 'What kind of centre is it?' : 'কী ধরনের প্রতিষ্ঠান?', 'value' => 'diagnostic', 'options' => $en ? ['diagnostic' => 'Diagnostic centre', 'lab' => 'Laboratory only', 'chamber' => 'Doctor\'s chamber', 'both' => 'Diagnostic centre and clinic', 'clinic' => 'Clinic only']
-                : ['diagnostic' => 'ডায়াগনস্টিক সেন্টার', 'lab' => 'শুধু ল্যাব', 'chamber' => 'ডাক্তারের চেম্বার', 'both' => 'ডায়াগনস্টিক ও ক্লিনিক', 'clinic' => 'শুধু ক্লিনিক']],
+            ['name' => 'kind', 'type' => 'choice', 'label' => $en ? 'What kind of centre is it?' : 'কী ধরনের প্রতিষ্ঠান?', 'value' => 'diagnostic',
+                'options' => collect($kinds)->map(fn ($n, $k) => ['value' => $k, 'label' => $n[(int) $en]])->values()->all()],
         ]]);
     }
 
