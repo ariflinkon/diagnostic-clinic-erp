@@ -1,0 +1,6 @@
+@php($bn = fn ($t) => \App\Domain\Digits::bn((string) $t))
+<div style="font-size:15pt;font-weight:bold">জন্মের তথ্য</div>
+<div style="font-size:9pt;margin-bottom:4mm">জন্ম নিবন্ধনের আবেদনে লাগবে এমন তথ্য। এটি নিবন্ধন সনদ নয়।</div>
+@foreach($births as $b)<table width="100%" style="font-size:11pt;border-collapse:collapse;margin-bottom:8mm">
+@foreach(['শিশু' => $b->baby->name.' ('.$b->baby->code.')', 'জন্মের তারিখ ও সময়' => $bn($b->born_at->format('d/m/Y H:i')), 'লিঙ্গ' => ['male' => 'ছেলে', 'female' => 'মেয়ে'][$b->baby->sex] ?? 'অন্যান্য', 'ওজন' => $bn($b->grams).' গ্রাম', 'প্রসব' => ['normal' => 'স্বাভাবিক', 'caesarean' => 'সিজার', 'assisted' => 'যন্ত্রের সাহায্যে'][$b->way], 'মায়ের নাম' => $b->details['mother'] ?? '', 'বাবার নাম' => $b->details['father'] ?? '', 'ঠিকানা' => $b->details['address'] ?? ''] as $k => $x)<tr><td width="45mm" style="border-bottom:0.1mm solid #bbb;padding:1.6mm 0">{{ $k }}</td><td style="border-bottom:0.1mm solid #bbb"><b>{{ $x }}</b></td></tr>@endforeach</table>@endforeach
+<div style="margin-top:14mm;text-align:right;font-size:9.5pt">_________________________<br>{{ $a->doctor->name }}@if($a->doctor->bmdc_no)<br>BMDC Reg. No. {{ $a->doctor->bmdc_no }}@endif</div>

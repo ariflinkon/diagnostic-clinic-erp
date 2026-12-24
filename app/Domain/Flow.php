@@ -45,6 +45,7 @@ final class Flow
         ],
         'critical' => ['found' => ['trying', 'told', 'unreached'], 'trying' => ['trying', 'told', 'unreached'], 'unreached' => ['trying', 'told']],
         'serial' => ['taken' => ['arrived', 'absent', 'cancelled'], 'arrived' => ['inside', 'absent', 'cancelled'], 'inside' => ['done'], 'absent' => ['arrived']],
+        'operation' => ['planned' => ['started', 'cancelled'], 'started' => ['done']],
         'admission' => [
             'admitted' => ['treated', 'referred', 'left', 'died'],
             'treated' => ['discharge_ordered', 'referred', 'left', 'died'],

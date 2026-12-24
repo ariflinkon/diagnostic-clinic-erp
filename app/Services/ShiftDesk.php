@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Exceptions\Refused;
+use App\Models\AdmissionPayment;
 use App\Models\Counter;
 use App\Models\Payment;
 use App\Models\Shift;
@@ -31,7 +32,7 @@ final class ShiftDesk
             if ($shift->closed_at !== null) {
                 throw new Refused('এই শিফট বন্ধ হয়ে গেছে।', 'CLOSED', status: 409);
             }
-            $sums = Payment::where('shift_id', $shift->id)->groupBy('method')->select('method', DB::raw('sum(amount) as total'))->pluck('total', 'method');
+            $sums = self::sums($shift);
             $expected = $difference = [];
             foreach (array_keys(Ledger::METHODS) as $method) {
                 $expected[$method] = (int) ($sums[$method] ?? 0) + ($method === 'cash' ? $shift->float_amount : 0);
@@ -51,5 +52,18 @@ final class ShiftDesk
 
             return ['expected' => $expected, 'counted' => $counted, 'difference' => $difference];
         });
+    }
+
+    /** What came into this drawer by each way: bills, and money for admitted patients. @return array<string, int> */
+    public static function sums(Shift $shift): array
+    {
+        $all = [];
+        foreach ([Payment::class, AdmissionPayment::class] as $of) {
+            foreach ($of::where('shift_id', $shift->id)->groupBy('method')->select('method', DB::raw('sum(amount) as total'))->pluck('total', 'method') as $method => $total) {
+                $all[$method] = ($all[$method] ?? 0) + (int) $total;
+            }
+        }
+
+        return $all;
     }
 }

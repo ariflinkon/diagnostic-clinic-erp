@@ -78,7 +78,8 @@ final class Things
             'col' => ['নকশায় কলাম', 'Column on the plan', 'number', 'required|integer|min:1|max:12'], 'row' => ['নকশায় সারি', 'Row on the plan', 'number', 'required|integer|min:1|max:30'], 'active' => ['চালু', 'In use', 'bool', 'boolean'],
         ]],
         'packages' => ['অপারেশনের প্যাকেজ', 'Packages', Models\Package::class, ['settings'], [
-            'name' => ['নাম', 'Name', 'text', 'required|string|max:120'], 'price' => ['দাম', 'Price', 'money', 'required|integer|min:0'], 'includes' => ['কী আছে', 'Included', 'long', 'required|string|max:3000'], 'excludes' => ['কী নেই', 'Not included', 'long', 'required|string|max:3000'], 'active' => ['চালু', 'In use', 'bool', 'boolean'],
+            'name' => ['নাম', 'Name', 'text', 'required|string|max:120'], 'price' => ['দাম', 'Price', 'money', 'required|integer|min:0'], 'bed_days' => ['কত রাত থাকা ধরা আছে', 'Nights included', 'number', 'required|integer|min:0|max:365'], 'drugs' => ['ওষুধ ধরা আছে', 'Medicines included', 'bool', 'boolean'], 'operation' => ['অপারেশন ও তার জিনিস ধরা আছে', 'Operation and its supplies included', 'bool', 'boolean'],
+            'includes' => ['কী আছে', 'Included', 'long', 'required|string|max:3000'], 'excludes' => ['কী নেই', 'Not included', 'long', 'required|string|max:3000'], 'active' => ['চালু', 'In use', 'bool', 'boolean'],
         ]],
         'items' => ['রিএজেন্ট, কিট ও ওষুধ', 'Reagents, kits, medicines', Models\Item::class, ['stock'], [
             'name' => ['নাম', 'Name', 'text', 'required|string|max:120'], 'kind' => ['ধরন', 'Kind', 'pick', 'required|in:reagent,supply,drug', ['reagent' => 'রিএজেন্ট বা কিট', 'supply' => 'টিউব, সুই, ফিল্ম', 'drug' => 'ওয়ার্ড ও OT-এর ওষুধ']], 'unit' => ['একক (যেমন test, pcs)', 'Unit', 'text', 'required|string|max:20'], 'temperature' => ['তাপমাত্রা', 'Temperature', 'text', 'nullable|string|max:40'],

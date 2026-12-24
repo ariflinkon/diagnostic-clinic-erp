@@ -9,9 +9,9 @@ class Operation extends TenantModel
 {
     protected $table = 'operations';
 
-    protected $attributes = ['minutes' => 60, 'surgeon_fee' => 0, 'state' => 'planned'];
+    protected $attributes = ['minutes' => 60, 'surgeon_fee' => 0, 'charge' => 0, 'state' => 'planned'];
 
-    protected $casts = ['name' => Sealed::class, 'note' => Sealed::class, 'starts_at' => 'datetime', 'before' => 'array', 'after' => 'array', 'used' => 'array'];
+    protected $casts = ['name' => Sealed::class, 'note' => Sealed::class, 'starts_at' => 'datetime', 'started_at' => 'datetime', 'done_at' => 'datetime', 'before' => 'array', 'after' => 'array', 'used' => 'array'];
 
     public function admission(): BelongsTo
     {

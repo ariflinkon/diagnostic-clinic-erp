@@ -11,9 +11,9 @@ final class Roles
 
     private const MAY = [
         'owner' => ['patient.view', 'patient.write', 'bill.view', 'bill.create', 'bill.discount', 'bill.cancel', 'bill.approve', 'pay', 'shift', 'sample.view', 'sample.take', 'status.view', 'deliver', 'result.view',
-            'profit.view', 'referral.view', 'books.view', 'books.write', 'stock', 'staff', 'settings', 'audit', 'machine.manage', 'imaging.view', 'serial', 'ward.view', 'export', 'licence'],
-        'manager' => ['patient.view', 'patient.write', 'bill.view', 'bill.create', 'bill.discount', 'bill.approve', 'bill.cancel', 'pay', 'shift', 'sample.view', 'sample.take', 'status.view', 'deliver', 'stock', 'serial', 'ward.view', 'audit', 'machine.manage'],
-        'reception' => ['patient.view', 'patient.write', 'bill.view', 'bill.create', 'bill.discount', 'bill.ask', 'pay', 'shift', 'sample.view', 'sample.take', 'status.view', 'deliver', 'serial'],
+            'profit.view', 'referral.view', 'books.view', 'books.write', 'stock', 'staff', 'settings', 'audit', 'machine.manage', 'imaging.view', 'serial', 'ward.view', 'admit', 'export', 'licence'],
+        'manager' => ['patient.view', 'patient.write', 'bill.view', 'bill.create', 'bill.discount', 'bill.approve', 'bill.cancel', 'pay', 'shift', 'sample.view', 'sample.take', 'status.view', 'deliver', 'stock', 'serial', 'ward.view', 'admit', 'audit', 'machine.manage'],
+        'reception' => ['patient.view', 'patient.write', 'bill.view', 'bill.create', 'bill.discount', 'bill.ask', 'pay', 'shift', 'sample.view', 'sample.take', 'status.view', 'deliver', 'serial', 'admit'],
         'technologist' => ['patient.view', 'bill.view', 'sample.view', 'sample.take', 'sample.receive', 'status.view', 'result.view', 'result.write', 'result.verify', 'range.propose', 'qc.run', 'critical', 'stock.use'],
         'signer' => ['patient.view', 'bill.view', 'sample.view', 'sample.receive', 'status.view', 'result.view', 'result.write', 'result.verify', 'report.approve', 'range.propose', 'range.approve', 'qc.run', 'qc.manage', 'critical', 'earnings.own', 'imaging.view', 'imaging.write'],
         'radiographer' => ['patient.view', 'bill.view', 'status.view', 'imaging.view', 'imaging.take'],

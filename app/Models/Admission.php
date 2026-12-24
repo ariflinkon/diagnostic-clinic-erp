@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Casts\Sealed;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Admission extends TenantModel
 {
@@ -31,5 +32,30 @@ class Admission extends TenantModel
     public function package(): BelongsTo
     {
         return $this->belongsTo(Package::class);
+    }
+
+    public function operations(): HasMany
+    {
+        return $this->hasMany(Operation::class);
+    }
+
+    public function births(): HasMany
+    {
+        return $this->hasMany(Birth::class);
+    }
+
+    public function stays(): HasMany
+    {
+        return $this->hasMany(Stay::class);
+    }
+
+    public function charges(): HasMany
+    {
+        return $this->hasMany(Charge::class);
+    }
+
+    public function payments(): HasMany
+    {
+        return $this->hasMany(AdmissionPayment::class);
     }
 }

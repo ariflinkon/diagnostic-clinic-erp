@@ -18,7 +18,7 @@ class Org extends Model
         'steps' => 3, 'max_discount' => '100', 'refund_after_sample' => 'approve', 'keep_days' => 7, 'busy_factor' => true,
         'delta_percent' => null, 'delta_days' => null, 'westgard' => ['1-3s', 'R-4s', '2-2s'], 'draw_order' => [], 'critical_minutes' => 30,
         'paper' => ['mode' => 'plain', 'size' => 'A4', 'top' => 45, 'bottom' => 25, 'left' => 12, 'right' => 12], 'tubes' => null, 'whatsapp_share' => true, 'home_collection' => false,
-        'referral' => false, 'link' => true, 'lock_minutes' => 2, 'night' => null, 'reading_ai' => false, 'auto' => ['channel' => null, 'kinds' => []],
+        'referral' => false, 'link' => true, 'lock_minutes' => 2, 'night' => null, 'reading_ai' => false, 'auto' => ['channel' => null, 'kinds' => []], 'consent_text' => [],
     ];
 
     public function owner(): BelongsTo

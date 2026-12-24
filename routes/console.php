@@ -4,6 +4,7 @@ use App\Models\Org;
 use App\Services\Backup;
 use App\Services\CriticalDesk;
 use App\Services\Messenger;
+use App\Services\WardDesk;
 use App\Support\Tenant;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
@@ -37,6 +38,12 @@ Artisan::command('clinic:minute', function () {
     Cache::forever('clinic.minute', now()->toDateTimeString());
 })->purpose('Tells the owner about dangerous results that nobody was told of');
 
+Artisan::command('clinic:night', function () {
+    foreach (Org::lazyById() as $org) {
+        Tenant::run($org, fn () => $org->hasClinic() && app(WardDesk::class)->midnight());
+    }
+})->purpose('Puts the night in a bed on the running bills');
+
 Artisan::command('clinic:backup', function () {
     $this->info(Backup::run());
 })->purpose('Makes an encrypted backup now');
@@ -50,4 +57,5 @@ Artisan::command('clinic:restore {name} {--force} {--disk=}', function (string $
 })->purpose('Puts a backup into an empty database and proves the books');
 
 Schedule::command('clinic:backup')->dailyAt('02:30')->when(fn () => filled(config('clinic.backup.key')));
+Schedule::command('clinic:night')->dailyAt('00:05');
 Schedule::command('clinic:minute')->everyMinute()->withoutOverlapping();

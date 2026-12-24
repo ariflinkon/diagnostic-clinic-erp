@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Domain\Money;
 use App\Exceptions\Refused;
 use App\Models\Account;
+use App\Models\AdmissionPayment;
 use App\Models\Attendance;
 use App\Models\Bill;
 use App\Models\Entry;
@@ -209,6 +210,9 @@ final class Books
     public function today(string $day): array
     {
         $in = Payment::whereDate('created_at', $day)->groupBy('method')->selectRaw('method, sum(amount) as s')->pluck('s', 'method')->map(fn ($v) => (int) $v);
+        foreach (AdmissionPayment::whereDate('created_at', $day)->groupBy('method')->selectRaw('method, sum(amount) as s')->pluck('s', 'method') as $way => $sum) {
+            $in[$way] = ($in[$way] ?? 0) + (int) $sum;
+        }
 
         return ['day' => $day, 'in' => $in, 'sum' => $in->sum(), 'billed' => (int) Bill::where('day', $day)->where('practice', false)->sum('net'), 'bills' => Bill::where('day', $day)->where('practice', false)->where('state', '!=', 'cancelled')->count(), 'due' => Ledger::balance('1100'), 'companies' => Ledger::balance('1110'),
             'have' => collect(Ledger::METHODS)->map(fn ($code) => Ledger::balance($code)), 'shifts' => Shift::with(['counter', 'member'])->where('day', $day)->orderBy('id')->get()->map(fn (Shift $s) => ['id' => $s->id, 'counter' => $s->counter->letter, 'by' => $s->member->name, 'from' => $s->opened_at->toIso8601String(), 'to' => $s->closed_at?->toIso8601String(), 'expected' => $s->expected, 'counted' => $s->counted, 'reason' => $s->reason])];

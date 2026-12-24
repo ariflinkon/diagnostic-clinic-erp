@@ -1,0 +1,4 @@
+{{-- Bands for the wrist: the patient, and the mother and each baby with the same code. Cut along the lines. --}}
+@php($band = fn ($name, $line, $code) => '<table width="100%" style="border:0.2mm dashed #555;margin-bottom:5mm"><tr><td style="padding:2mm 3mm;font-size:10pt"><b style="font-size:13pt">'.e(mb_strimwidth($name, 0, 40, '…')).'</b><br>'.e($line).'</td>'.($code ? '<td align="right" style="padding:2mm 3mm;font-size:9pt">মা ও শিশুর কোড<br><b style="font-size:17pt">'.e($code).'</b></td>' : '').'</tr></table>')
+{!! $band($a->patient->name, $a->patient->age().' · '.$a->patient->code.' · '.$a->no.($a->patient->allergies ? ' · অ্যালার্জি আছে' : ''), $births->pluck('pair_code')->implode(' · ')) !!}
+@foreach($births as $b){!! $band($b->baby->name, \App\Domain\Digits::bn($b->born_at->format('d/m/Y H:i')).' · '.\App\Domain\Digits::bn((string) $b->grams).' গ্রাম · '.$b->baby->code, $b->pair_code) !!}@endforeach

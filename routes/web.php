@@ -15,6 +15,7 @@ use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\SpecialController;
 use App\Http\Controllers\StockController;
 use App\Http\Controllers\ThingsController;
+use App\Http\Controllers\WardController;
 use Illuminate\Support\Facades\Route;
 
 // ---------------------------------------------------------------- without an account
@@ -250,6 +251,53 @@ Route::middleware('work')->group(function () {
             Route::get('sources', [MoneyController::class, 'sources'])->middleware('work:referral.view');
             Route::get('staff', [MoneyController::class, 'staff'])->middleware('work:staff|books.write');
             Route::post('staff/{id}/day', [MoneyController::class, 'attendance'])->middleware('work:staff');
+        });
+
+        // wards, operations and leaving
+        Route::prefix('ward')->group(function () {
+            Route::middleware('work:admit|ward.view|ward.order')->group(function () {
+                Route::get('/', [WardController::class, 'index']);
+                Route::get('admissions/{id}', [WardController::class, 'show']);
+                Route::get('admissions/{id}/paper/{what}', [WardController::class, 'paper'])->whereIn('what', ['bill', 'wrist', 'consent', 'birth', 'discharge']);
+                Route::get('packages/{id}', [WardController::class, 'package']);
+                Route::get('operations', [WardController::class, 'operations'])->middleware('work:ward.view|ward.order');
+                Route::post('admissions/{id}/consent', [WardController::class, 'consent']);
+                Route::post('admissions/{id}/scan', [WardController::class, 'scan']);
+            });
+            Route::middleware('work:ward.write')->group(function () {
+                Route::post('orders/{id}/give', [WardController::class, 'give']);
+                Route::post('admissions/{id}/used', [WardController::class, 'used']);
+            });
+            Route::middleware('work:ward.write|ward.order')->group(function () {
+                Route::get('items', [WardController::class, 'items']);
+                Route::get('staff', [WardController::class, 'staff']);
+                Route::post('admissions/{id}/write', [WardController::class, 'write']);
+                Route::post('admissions/{id}/born', [WardController::class, 'born']);
+                Route::post('operations/{id}/{what}', [WardController::class, 'operate'])->whereIn('what', ['start', 'finish', 'cancel']);
+            });
+            Route::middleware('work:ward.order')->group(function () {
+                Route::post('admissions/{id}/orders', [WardController::class, 'order']);
+                Route::post('orders/{id}/stop', [WardController::class, 'stop']);
+                Route::post('admissions/{id}/discharge', [WardController::class, 'discharge']);
+                Route::post('admissions/{id}/keep', [WardController::class, 'keep']);
+            });
+            Route::post('admissions/{id}/operations', [WardController::class, 'plan'])->middleware('work:ward.order|admit');
+            Route::post('beds/{id}', [WardController::class, 'bed'])->middleware('work:admit|ward.write');
+            Route::post('admissions/{id}/move', [WardController::class, 'move'])->middleware('work:admit|ward.write');
+            Route::middleware('work:admit')->group(function () {
+                Route::post('admissions', [WardController::class, 'admit']);
+                Route::post('admissions/{id}/charge', [WardController::class, 'charge']);
+                Route::post('admissions/{id}/discount', [WardController::class, 'discount'])->middleware('work:bill.discount');
+                Route::post('charges/{id}/undo', [WardController::class, 'undo'])->middleware('work:bill.approve');
+                Route::post('admissions/{id}/pay', [WardController::class, 'pay']);
+                Route::post('admissions/{id}/settle', [WardController::class, 'settle']);
+                Route::post('admissions/{id}/leave', [WardController::class, 'leave']);
+            });
+            Route::middleware('work:stock|licence|audit')->group(function () {
+                Route::get('controlled', [WardController::class, 'controlled']);
+                Route::get('medicines.xlsx', [WardController::class, 'export']);
+            });
+            Route::post('medicines', [WardController::class, 'import'])->middleware('work:stock');
         });
 
         // law, rights and exports
