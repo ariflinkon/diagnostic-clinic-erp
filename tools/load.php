@@ -16,7 +16,7 @@ $org = DB::table('orgs')->where('kind', 'diagnostic')->value('id');
 $tables = ['patients', 'bills', 'bill_lines', 'samples', 'orders', 'results', 'payments', 'entries', 'entry_lines', 'reports'];
 $max = collect($tables)->mapWithKeys(fn ($t) => [$t => DB::table($t)->max('id')])->all();
 $points = ['patient_id' => 'patients', 'bill_id' => 'bills', 'bill_line_id' => 'bill_lines', 'sample_id' => 'samples', 'order_id' => 'orders', 'entry_id' => 'entries', 'replaces_id' => 'samples', 'previous_id' => 'reports', 'merged_into' => 'patients'];
-$own = ['code' => "concat('P', k.n, substr(code, 2))", 'uuid' => 'uuid()', 'no' => "concat(left(no, 2), seq + k.n * 10000)", 'seq' => 'seq + k.n * 10000', 'barcode' => 'concat(k.n, barcode)', 'link_hash' => 'null',
+$own = ['code' => "concat('P', k.n, substr(code, 2))", 'uuid' => 'uuid()', 'no' => 'concat(left(no, 2), seq + k.n * 10000)', 'seq' => 'seq + k.n * 10000', 'barcode' => 'concat(k.n, barcode)', 'link_hash' => 'null',
     'check_code' => "left(md5(concat(check_code, '-', k.n)), 24)", 'snapshot' => "''", 'phone_hash' => "md5(concat(phone_hash, '-', k.n))"];
 DB::unprepared('set foreign_key_checks = 0; set unique_checks = 0');
 $plain = fn (string $t) => array_column(array_filter(Schema::getColumns($t), fn ($c) => $c['generation'] === null), 'name');

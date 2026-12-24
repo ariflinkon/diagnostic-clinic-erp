@@ -3,6 +3,7 @@
 use App\Models\Org;
 use App\Services\Backup;
 use App\Services\CriticalDesk;
+use App\Services\Fit;
 use App\Services\Messenger;
 use App\Services\WardDesk;
 use App\Support\Tenant;
@@ -47,6 +48,16 @@ Artisan::command('clinic:night', function () {
 Artisan::command('clinic:backup', function () {
     $this->info(Backup::run());
 })->purpose('Makes an encrypted backup now');
+
+Artisan::command('clinic:check', function () {
+    $bad = 0;
+    foreach (Fit::look() as [$ok, $what, $do]) {
+        $ok === false && $bad++;
+        $this->line(($ok === null ? 'not set  ' : ($ok ? 'ok       ' : 'WRONG    ')).$what.($ok === true || $do === '' ? '' : " -> $do"));
+    }
+
+    return $bad === 0 ? 0 : 1;
+})->purpose('Says what this server lacks. Changes nothing');
 
 Artisan::command('clinic:restore {name} {--force} {--disk=}', function (string $name) {
     $this->info(Backup::restore($name, (bool) $this->option('force'), $this->option('disk')).' rows are back.');
