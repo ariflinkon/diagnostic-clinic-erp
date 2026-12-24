@@ -15,7 +15,6 @@ final class Desks
         'lab' => ['ল্যাব', 'Laboratory', ['result.write'], 'lab'],
         'sign' => ['যাচাই ও সই', 'Verify & sign', ['report.approve'], 'lab'],
         'delivery' => ['ডেলিভারি', 'Delivery', ['deliver'], 'lab'],
-        'owner' => ['মালিক', 'Owner', ['settings', 'audit'], null],
     ];
 
     /** @return list<array{key: string, name: string, name_en: string}> */

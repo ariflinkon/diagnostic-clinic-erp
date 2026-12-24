@@ -14,4 +14,9 @@ class Control extends TenantModel
     {
         return $this->belongsTo(TestField::class, 'field_id');
     }
+
+    public function machine(): BelongsTo
+    {
+        return $this->belongsTo(Machine::class, 'machine_id');
+    }
 }

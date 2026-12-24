@@ -118,6 +118,7 @@ Route::middleware('work')->group(function () {
         });
         Route::middleware('work:deliver')->group(function () {
             Route::get('delivery/{bill}', [ReportController::class, 'delivery'])->whereNumber('bill');
+            Route::get('ready', [ReportController::class, 'ready']);
             Route::get('to-tell', [ReportController::class, 'toTell']);
             Route::post('to-tell/{id}', [ReportController::class, 'told']);
             Route::post('deliver', [ReportController::class, 'deliver']);

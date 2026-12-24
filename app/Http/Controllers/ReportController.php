@@ -118,6 +118,14 @@ class ReportController extends Controller
             })->values()]);
     }
 
+    /** Bills with a report that waits for somebody to fetch it. */
+    public function ready(): JsonResponse
+    {
+        $rows = Report::with(['bill.patient', 'bill.orders'])->whereIn('state', ['approved', 'signed', 'scanned'])->where('approved_at', '>', now()->subDays(30))->latest('approved_at')->limit(200)->get()->groupBy('bill_id')->take(40);
+
+        return response()->json($rows->map(fn ($g) => ['id' => $g[0]->bill_id, 'no' => $g[0]->bill->no, 'patient' => $g[0]->bill->patient->brief(), 'due' => $g[0]->bill->due(), 'ready' => $g->unique('order_id')->count(), 'of' => $g[0]->bill->orders->where('state', '!=', 'cancelled')->count(), 'at' => $g->max('approved_at')->toIso8601String()])->values());
+    }
+
     public function print(Request $request): Response
     {
         $ids = array_slice(array_map('intval', explode(',', (string) $request->query('ids'))), 0, 40);

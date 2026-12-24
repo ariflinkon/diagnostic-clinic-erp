@@ -1,9 +1,68 @@
 @import 'tailwindcss';
+@source '../js';
 
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../storage/framework/views/*.php';
+@font-face { font-family: Anek; src: url('/fonts/anek-bangla.woff2') format('woff2'); font-weight: 100 800; font-display: swap; }
 
-@theme {
-    --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
-        'Segoe UI Symbol', 'Noto Color Emoji';
+/* The slide of a pathologist: eosin, from pink to deep wine. Red is only for danger. */
+:root {
+    --wine: #6B1737; --on: #FFFFFF; --eosin: #F7C9D3; --ground: #F4F5F7; --sheet: #FFFFFF; --ink: #221A1D; --soft: #5E5459; --line: #DAD5D8; --field: #857A80;
+    --low: #1D5C96; --high: #8F4700; --critical: #C4170C; --shade: #D7D3D6; --press: #54102A; color-scheme: light;
 }
+@media (prefers-color-scheme: dark) { :root:not([data-theme='light']) { --wine: #F2A9BA; --on: #000000; --eosin: #4A2230; --ground: #16171A; --sheet: #212327; --ink: #ECE9EA; --soft: #B5AEB1; --line: #3B3D43; --field: #8D868A; --low: #8FC1F0; --high: #FFB36B; --critical: #FF8A7D; --shade: #4C4E55; --press: #FFC4D1; color-scheme: dark; } }
+:root[data-theme='dark'] { --wine: #F2A9BA; --on: #000000; --eosin: #4A2230; --ground: #16171A; --sheet: #212327; --ink: #ECE9EA; --soft: #B5AEB1; --line: #3B3D43; --field: #8D868A; --low: #8FC1F0; --high: #FFB36B; --critical: #FF8A7D; --shade: #4C4E55; --press: #FFC4D1; color-scheme: dark; }
+
+@theme inline {
+    --color-*: initial; --color-wine: var(--wine); --color-on: var(--on); --color-eosin: var(--eosin); --color-ground: var(--ground); --color-sheet: var(--sheet); --color-ink: var(--ink); --color-soft: var(--soft); --color-line: var(--line);
+    --color-low: var(--low); --color-high: var(--high); --color-critical: var(--critical); --color-shade: var(--shade); --color-field: var(--field); --color-transparent: transparent;
+    --text-*: initial; --text-s: 13px; --text-s--line-height: 18px; --text-m: 15px; --text-m--line-height: 21px; --text-l: 18px; --text-l--line-height: 24px; --text-xl: 24px; --text-xl--line-height: 30px; --text-big: 40px; --text-big--line-height: 44px;
+    --font-sans: var(--own-font, Anek), Anek, sans-serif;
+}
+
+@layer base {
+    html, body, #app { height: 100%; }
+    body { margin: 0; background: var(--ground); color: var(--ink); font: 400 15px/21px var(--own-font, Anek), Anek, sans-serif; }
+    h1, h2, h3 { font-weight: 650; margin: 0; }
+    h2 { font-size: 18px; line-height: 24px; }
+    button { cursor: pointer; font: inherit; }
+    :focus-visible { outline: 2px solid var(--wine); outline-offset: 2px; }
+    td, th { text-align: left; font-weight: inherit; }
+}
+
+@layer components {
+    .num { font-feature-settings: 'tnum'; font-variant-numeric: tabular-nums; }
+    .in { width: 100%; min-height: 40px; padding: 6px 10px; border: 1px solid var(--field); border-radius: 3px; background: var(--sheet); color: var(--ink); font: inherit; }
+    .in:focus { outline: 2px solid var(--wine); outline-offset: -1px; }
+    .in::placeholder { color: var(--soft); opacity: 1; }
+    .in[aria-invalid='true'] { border-color: var(--critical); border-width: 2px; }
+    select.in { height: 40px; } .glove select.in { height: 48px; }
+    textarea.in { min-height: 72px; resize: vertical; }
+    .do, .can, .quiet { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 6px 16px; border-radius: 3px; border: 1px solid transparent; font-weight: 600; white-space: nowrap; transition: background-color 120ms; }
+    .do { background: var(--wine); color: var(--on); }
+    .do:hover:not(:disabled) { background: var(--press); }
+    .can { background: var(--sheet); border-color: var(--field); color: var(--ink); }
+    .can:hover:not(:disabled) { background: var(--ground); }
+    .quiet { background: transparent; color: var(--ink); padding: 6px 10px; font-weight: 500; }
+    .quiet:hover:not(:disabled) { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+    .do:disabled, .can:disabled, .quiet:disabled { opacity: .5; cursor: not-allowed; }
+    /* For hands in gloves. */
+    .glove .do, .glove .can, .glove .quiet, .glove .in, .do.glove, .can.glove { min-height: 48px; }
+    .pick { background: var(--eosin); }
+    .row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; border-bottom: 1px solid var(--line); text-align: left; min-height: 48px; }
+    button.row:hover { background: var(--ground); }
+    button.row.pick:hover { background: var(--eosin); }
+    .grid-table { width: 100%; border-collapse: collapse; }
+    .grid-table th { font-size: 13px; color: var(--soft); padding: 6px 10px; border-bottom: 1.5px solid var(--ink); position: sticky; top: 0; background: var(--sheet); white-space: nowrap; }
+    .grid-table td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+    .flag-L { color: var(--low); font-weight: 700; } .flag-H, .flag-A { color: var(--high); font-weight: 700; }
+    .flag-LL, .flag-HH { background: var(--critical); color: var(--sheet); font-weight: 700; padding: 1px 8px; }
+    .key { display: inline-block; min-width: 22px; padding: 0 6px; border: 1px solid var(--field); border-bottom-width: 2px; border-radius: 3px; font-size: 13px; line-height: 20px; text-align: center; }
+    .note { border-left: 3px solid var(--wine); padding: 4px 0 4px 12px; }
+    .stop { border-left: 3px solid var(--critical); padding: 4px 0 4px 12px; }
+    /* A strip of paper from the printer of the counter. */
+    .slip { background: var(--sheet); clip-path: polygon(0 0, 100% 0, 100% calc(100% - 7px), 97.500% 100%, 95% calc(100% - 7px), 92.500% 100%, 90% calc(100% - 7px), 87.500% 100%, 85% calc(100% - 7px), 82.500% 100%, 80% calc(100% - 7px), 77.500% 100%, 75% calc(100% - 7px), 72.500% 100%, 70% calc(100% - 7px), 67.500% 100%, 65% calc(100% - 7px), 62.500% 100%, 60% calc(100% - 7px), 57.500% 100%, 55% calc(100% - 7px), 52.500% 100%, 50% calc(100% - 7px), 47.500% 100%, 45% calc(100% - 7px), 42.500% 100%, 40% calc(100% - 7px), 37.500% 100%, 35% calc(100% - 7px), 32.500% 100%, 30% calc(100% - 7px), 27.500% 100%, 25% calc(100% - 7px), 22.500% 100%, 20% calc(100% - 7px), 17.500% 100%, 15% calc(100% - 7px), 12.500% 100%, 10% calc(100% - 7px), 7.500% 100%, 5% calc(100% - 7px), 2.500% 100%, 0 calc(100% - 7px)); }
+}
+.drop { animation: drop 160ms ease-out; }
+@keyframes drop { from { transform: translateY(-14px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+.print-only { display: none; }
+@media print { body { background: #fff; } #app { display: none !important; } .print-only { display: block !important; color: #000; } @page { margin: 3mm; } }

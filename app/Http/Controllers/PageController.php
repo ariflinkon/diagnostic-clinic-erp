@@ -58,6 +58,9 @@ class PageController extends Controller
         $request->session()->put('member_id', $member->id);
         $request->session()->forget(['locked', 'pin_org']);
 
-        return redirect()->route('home');
+        $key = 'demo-'.hash_hmac('sha256', (string) $org->id, (string) config('app.key'));
+        \App\Models\Counter::withoutGlobalScope('org')->where('org_id', $org->id)->orderBy('id')->limit(1)->update(['device_hash' => hash('sha256', $key)]);
+
+        return redirect()->route('home')->withCookie(cookie('counter', $key, 60 * 24, $request->getBasePath() ?: '/', null, $request->isSecure(), true, false, 'lax'));
     }
 }

@@ -27,7 +27,7 @@ final class PatientDesk
             if (Search::words($name) === []) {
                 throw new Refused('রোগীর নাম লিখুন।', 'NAME');
             }
-            if (filled($data['phone'] ?? null) && Phone::normal($data['phone']) === null) {
+            if (filled($data['phone'] ?? null) && (($phone = Phone::normal($data['phone'])) === null || (Phone::nobody($phone) && ! Tenant::org()->is_demo))) {
                 throw new Refused('ফোন নম্বরটি ১১ সংখ্যার নয়।', 'PHONE');
             }
             if (! ($data['new_for_sure'] ?? false) && ($alike = $this->alike($name, $data['phone'] ?? null))->isNotEmpty()) {

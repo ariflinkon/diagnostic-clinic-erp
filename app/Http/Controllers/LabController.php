@@ -64,7 +64,7 @@ class LabController extends Controller
         Tenant::member()->may($may[$step] ?? abort(404)) || throw new Refused('এই কাজের অনুমতি আপনার নেই।', 'FORBIDDEN', status: 403);
         $sample = $this->samples->find($barcode);
         $sample = match ($step) {
-            'take' => $this->samples->take($sample, $request->boolean('identity')),
+            'take' => $this->samples->take($sample, $request->boolean('identity'), $request->validate(['at' => 'nullable|date'])['at'] ?? null),
             'send' => $this->samples->send($sample),
             'receive' => $this->samples->receive($sample),
             'reject' => $this->samples->reject($sample, (string) $request->input('reason'), $request->input('note')),

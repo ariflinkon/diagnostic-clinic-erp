@@ -24,13 +24,19 @@ final class SampleDesk
     }
 
     /** The patient said the name and age, and the label was scanned beside them. */
-    public function take(Sample $sample, bool $identityAsked): Sample
+    public function take(Sample $sample, bool $identityAsked, ?string $at = null): Sample
     {
         if (! $identityAsked) {
             throw new Refused('রোগীকে নাম ও বয়স জিজ্ঞেস করে মিলিয়ে নিন।', 'IDENTITY');
         }
 
-        return $this->step($sample, 'taken', ['taken_at' => now(), 'taken_by' => Tenant::member()->id]);
+        // Without internet the step arrives later, with the time at which it was done.
+        $time = $at === null ? now() : \Carbon\CarbonImmutable::parse($at)->setTimezone(config('app.timezone'));
+        if ($time->isFuture() || $time->lt(now()->subDay()) || $time->lt($sample->created_at)) {
+            $time = $time->isFuture() || $time->lt(now()->subDay()) ? now() : $sample->created_at;
+        }
+
+        return $this->step($sample, 'taken', ['taken_at' => $time, 'taken_by' => Tenant::member()->id]);
     }
 
     public function send(Sample $sample): Sample

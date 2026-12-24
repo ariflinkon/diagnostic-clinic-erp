@@ -1,0 +1,189 @@
+{
+  "_prices-B4C0en_a.js": {
+    "file": "assets/prices-B4C0en_a.js",
+    "name": "prices",
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js",
+      "_print-DFHzSLtZ.js"
+    ]
+  },
+  "_print-DFHzSLtZ.js": {
+    "file": "assets/print-DFHzSLtZ.js",
+    "name": "print",
+    "imports": [
+      "_shell-TS80ERpp.js",
+      "resources/js/app.tsx"
+    ],
+    "dynamicImports": [
+      "_shell-TS80ERpp.js"
+    ]
+  },
+  "_scans-CPWVzMRn.js": {
+    "file": "assets/scans-CPWVzMRn.js",
+    "name": "scans",
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js"
+    ],
+    "dynamicImports": [
+      "node_modules/jsqr/dist/jsQR.js"
+    ]
+  },
+  "_shell-TS80ERpp.js": {
+    "file": "assets/shell-TS80ERpp.js",
+    "name": "shell",
+    "imports": [
+      "resources/js/app.tsx"
+    ]
+  },
+  "node_modules/jsqr/dist/jsQR.js": {
+    "file": "assets/jsQR-DHy5mrcb.js",
+    "name": "jsQR",
+    "src": "node_modules/jsqr/dist/jsQR.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx"
+    ]
+  },
+  "resources/css/app.css": {
+    "file": "assets/app-Djmqz7_8.css",
+    "name": "app",
+    "names": [
+      "app.css"
+    ],
+    "src": "resources/css/app.css",
+    "isEntry": true
+  },
+  "resources/js/Pages/Desk.tsx": {
+    "file": "assets/Desk-CuKKysGl.js",
+    "name": "Desk",
+    "src": "resources/js/Pages/Desk.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js"
+    ],
+    "dynamicImports": [
+      "resources/js/desks/reception.tsx",
+      "resources/js/desks/samples.tsx",
+      "resources/js/desks/lab.tsx",
+      "resources/js/desks/sign.tsx",
+      "resources/js/desks/delivery.tsx"
+    ]
+  },
+  "resources/js/Pages/Learn.tsx": {
+    "file": "assets/Learn-DO3Vock0.js",
+    "name": "Learn",
+    "src": "resources/js/Pages/Learn.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js"
+    ]
+  },
+  "resources/js/Pages/None.tsx": {
+    "file": "assets/None-ByTugSH9.js",
+    "name": "None",
+    "src": "resources/js/Pages/None.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js"
+    ]
+  },
+  "resources/js/Pages/Settings.tsx": {
+    "file": "assets/Settings-CaEp12lI.js",
+    "name": "Settings",
+    "src": "resources/js/Pages/Settings.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js",
+      "_prices-B4C0en_a.js"
+    ]
+  },
+  "resources/js/Pages/Setup.tsx": {
+    "file": "assets/Setup-C_z1s-Hd.js",
+    "name": "Setup",
+    "src": "resources/js/Pages/Setup.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js",
+      "_prices-B4C0en_a.js"
+    ]
+  },
+  "resources/js/app.tsx": {
+    "file": "assets/app-Bd_O_VF_.js",
+    "name": "app",
+    "src": "resources/js/app.tsx",
+    "isEntry": true,
+    "dynamicImports": [
+      "resources/js/Pages/Desk.tsx",
+      "resources/js/Pages/Learn.tsx",
+      "resources/js/Pages/None.tsx",
+      "resources/js/Pages/Settings.tsx",
+      "resources/js/Pages/Setup.tsx"
+    ]
+  },
+  "resources/js/desks/delivery.tsx": {
+    "file": "assets/delivery-_hzHuNtS.js",
+    "name": "delivery",
+    "src": "resources/js/desks/delivery.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js",
+      "_print-DFHzSLtZ.js",
+      "resources/js/desks/reception.tsx",
+      "_scans-CPWVzMRn.js"
+    ]
+  },
+  "resources/js/desks/lab.tsx": {
+    "file": "assets/lab-5De3Tvus.js",
+    "name": "lab",
+    "src": "resources/js/desks/lab.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js"
+    ]
+  },
+  "resources/js/desks/reception.tsx": {
+    "file": "assets/reception-jmsfXm6v.js",
+    "name": "reception",
+    "src": "resources/js/desks/reception.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js",
+      "_print-DFHzSLtZ.js"
+    ]
+  },
+  "resources/js/desks/samples.tsx": {
+    "file": "assets/samples-oJgz2SDy.js",
+    "name": "samples",
+    "src": "resources/js/desks/samples.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js",
+      "_print-DFHzSLtZ.js",
+      "resources/js/desks/reception.tsx"
+    ]
+  },
+  "resources/js/desks/sign.tsx": {
+    "file": "assets/sign-Bl23nn9c.js",
+    "name": "sign",
+    "src": "resources/js/desks/sign.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "resources/js/app.tsx",
+      "_shell-TS80ERpp.js",
+      "_print-DFHzSLtZ.js",
+      "resources/js/desks/lab.tsx",
+      "_scans-CPWVzMRn.js"
+    ]
+  }
+}
