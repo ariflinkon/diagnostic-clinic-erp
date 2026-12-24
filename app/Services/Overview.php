@@ -111,18 +111,30 @@ final class Overview
     }
 
     /**
-     * The minutes in the middle of a list: one night in the fridge does not move it. The database only counts how many took how long.
+     * The minutes in the middle of a list, and what nine of ten stay under: one night in the fridge does not move it.
+     * Every order is read once, a month at a time, and only how many took how long is kept.
      *
      * @param  array<string, array{string, string}>  $spans
      * @return array<string, ?array{minutes: int, slow: int, count: int}>
      */
-    private function middles(Builder $rows, array $spans): array
+    private function middles(string $from, string $to, array $spans): array
     {
-        $out = [];
-        foreach ($spans as $key => [$a, $b]) {
-            // Above two days every ten minutes are one, so the list stays short.
-            $m = "timestampdiff(minute, $a, $b)";
-            $counts = (clone $rows)->when(str_contains($a.$b, 'samples.'), fn ($q) => $q->join('samples', 'samples.id', '=', 'orders.sample_id'))->whereNotNull($a)->whereNotNull($b)->whereColumn($b, '>=', $a)->groupBy('m')->orderBy('m')->selectRaw("if($m > 2880, $m div 10 * 10, $m) as m, count(*) as n")->pluck('n', 'm')->all();
+        $counts = array_fill_keys(array_keys($spans), []);
+        $minutes = implode(', ', array_map(fn ($k, $s) => "timestampdiff(minute, $s[0], $s[1]) as `$k`", array_keys($spans), $spans));
+        for ($day = CarbonImmutable::parse($from); $day->format('Y-m-d') <= $to; $day = $day->addMonth()) {
+            $rows = $this->orders($day->format('Y-m-d'), min($to, $day->addMonth()->subDay()->format('Y-m-d')))->leftJoin('samples', 'samples.id', '=', 'orders.sample_id')->selectRaw($minutes)->get();
+            foreach ($rows as $row) {
+                foreach ($counts as $key => $_) {
+                    $m = $row->$key;
+                    if ($m !== null && $m >= 0) {
+                        $counts[$key][$m] = ($counts[$key][$m] ?? 0) + 1;
+                    }
+                }
+            }
+        }
+
+        return array_map(function (array $counts) {
+            ksort($counts);
             $n = array_sum($counts);
             $at = function (float $share) use ($counts, $n): int {
                 $left = (int) floor(($n - 1) * $share);
@@ -134,10 +146,9 @@ final class Overview
 
                 return 0;
             };
-            $out[$key] = $n === 0 ? null : ['minutes' => $at(0.5), 'slow' => $at(0.9), 'count' => $n];
-        }
 
-        return $out;
+            return $n === 0 ? null : ['minutes' => $at(0.5), 'slow' => $at(0.9), 'count' => $n];
+        }, $counts);
     }
 
     /** Where reports wait, when the counter is full, and how often the promise was kept. @return array<string, mixed> */
@@ -149,7 +160,7 @@ final class Overview
         $hours = DB::table('bills')->where('org_id', Tenant::id())->where('practice', false)->where('state', '!=', 'cancelled')->whereBetween('day', [$from, $to])->groupBy('h')->selectRaw('hour(created_at) as h, count(*) as n')->pluck('n', 'h');
         $days = max(1, (int) CarbonImmutable::parse($from)->diffInDays(CarbonImmutable::parse($to)) + 1);
 
-        $middles = $this->middles($this->orders($from, $to), ['whole' => ['bills.created_at', 'orders.approved_at']] + self::STAGES);
+        $middles = $this->middles($from, $to, ['whole' => ['bills.created_at', 'orders.approved_at']] + self::STAGES);
 
         return ['count' => (int) $kept->n, 'kept' => (int) $kept->ok, 'whole' => $middles['whole'], 'stages' => array_diff_key($middles, ['whole' => 0]), 'days' => $days,
             'hours' => collect(range(0, 23))->map(fn ($h) => (int) ($hours[$h] ?? 0))->all(), 'tests' => $tests->map(fn ($t) => ['name' => $t->name, 'count' => (int) $t->n, 'late' => (int) $t->late, 'minutes' => (int) round((float) $t->m)])->all()];

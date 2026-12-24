@@ -39,6 +39,8 @@ foreach ($tables as $t) {
     echo str_pad($t, 14), str_pad((string) DB::table($t)->count(), 10, ' ', STR_PAD_LEFT), '  ', round(microtime(true) - $start), " s\n";
 }
 // Beginnings of names stay common to many, phones and codes belong to one.
+DB::table('account_days')->where('org_id', $org)->delete();
+DB::statement("insert into account_days (org_id, account_id, day, branch_id, debit, credit, created_at, updated_at) select l.org_id, l.account_id, e.day, coalesce(e.branch_id, 0), sum(l.debit), sum(l.credit), now(), now() from entry_lines l join entries e on e.id = l.entry_id where l.org_id = $org group by l.org_id, l.account_id, e.day, coalesce(e.branch_id, 0)");
 $few = DB::table('patient_tokens')->where('org_id', $org)->groupBy('token')->havingRaw('count(*) <= 12')->pluck('token');
 DB::statement('create temporary table few (token char(32) primary key)');
 $type = Schema::getColumnType('patient_tokens', 'token', true);
