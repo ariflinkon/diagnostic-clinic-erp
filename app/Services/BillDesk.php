@@ -49,7 +49,7 @@ final class BillDesk
             if ($offline !== null && (int) $offline['seq'] !== $counter->next_bill) {
                 throw new Refused('এই কাউন্টারের বিল নম্বরের ধারা মিলছে না। আগের বিলগুলো আগে পাঠান।', 'SERIES', ['next' => $counter->next_bill], 409);
             }
-            $at = $offline === null ? CarbonImmutable::now() : CarbonImmutable::parse($offline['at'])->min(now());
+            $at = $offline === null ? CarbonImmutable::now() : CarbonImmutable::parse($offline['at'])->setTimezone(config('app.timezone'))->min(now());
             $patient = isset($data['patient_id']) ? Patient::whereNull('merged_into')->findOrFail($data['patient_id']) : app(PatientDesk::class)->create($data['patient']);
             [$items, $tests] = $this->items($data, $counter->branch_id, $at->format('Y-m-d'));
             $card = blank($data['card'] ?? null) ? null : $this->card($data['card'], $data);

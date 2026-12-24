@@ -200,6 +200,17 @@ class DeskTest extends TestCase
         $this->get("/tv/{$key}x")->assertNotFound();
     }
 
+    public function test_a_bill_made_without_internet_keeps_the_day_and_hour_of_dhaka(): void
+    {
+        $this->org();
+        $this->travelTo('2026-12-24 03:00');
+        $counter = Counter::firstOrFail();
+        // The browser writes the time of the world; at 01:30 in Dhaka the day there is still the day before.
+        $bill = $this->bill(['cbc'], ['offline' => ['seq' => $counter->next_bill, 'at' => '2026-12-23T19:30:00.000Z']]);
+        $this->assertSame('2026-12-24', $bill->day->format('Y-m-d'));
+        $this->assertTrue($bill->promised_at->between('2026-12-24 01:30', '2026-12-25 01:30'));
+    }
+
     public function test_32_an_ended_package_stops_new_bills_only(): void
     {
         $signer = $this->signer();

@@ -58,7 +58,7 @@ final class ImagingDesk
             $who = Member::where('active', true)->where('qualified', true)->findOrFail($reader);
             $who->may('report.approve') || throw new Refused('রিপোর্ট অনুমোদনের যোগ্যতা আছে এমন কাউকে বাছুন।', 'READER');
         }
-        $study->update(['scheduled_at' => $at === null ? $study->scheduled_at : CarbonImmutable::parse($at), 'reader_id' => $reader ?? $study->reader_id]);
+        $study->update(['scheduled_at' => $at === null ? $study->scheduled_at : CarbonImmutable::parse($at)->setTimezone(config('app.timezone')), 'reader_id' => $reader ?? $study->reader_id]);
         Trail::note($study->order, 'assigned', ['reader' => $reader]);
 
         return $study;

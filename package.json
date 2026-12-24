@@ -4,7 +4,9 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "test": "tsc --noEmit && vitest run",
+        "e2e": "node tests/e2e/run.mjs"
     },
     "devDependencies": {
         "@fontsource/anek-bangla": "^5.3.1",

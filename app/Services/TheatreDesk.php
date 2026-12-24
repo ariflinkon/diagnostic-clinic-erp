@@ -30,7 +30,7 @@ final class TheatreDesk
         return DB::transaction(function () use ($a, $data, $old) {
             in_array($a->state, ['admitted', 'treated'], true) || throw new Refused('এই রোগীর ছাড়পত্র হয়ে গেছে।', 'LEFT', status: 409);
             $old !== null && $old->state !== 'planned' && throw new Refused('শুরু হয়ে যাওয়া অপারেশনের সময় বদলানো যায় না।', 'STARTED', status: 409);
-            $from = CarbonImmutable::parse($data['starts_at']);
+            $from = CarbonImmutable::parse($data['starts_at'])->setTimezone(config('app.timezone'));
             $from->lt(now()->subMinutes(10)) && throw new Refused('পেরিয়ে যাওয়া সময় দেওয়া যায় না।', 'PAST');
             $team = ['surgeon_id' => 'সার্জন', 'assistant_id' => 'সহকারী', 'anaesthetist_id' => 'অজ্ঞানের ডাক্তার'];
             count(array_unique(array_map(fn ($k) => (int) $data[$k], array_keys($team)))) === 3 || throw new Refused('তিনটি কাজে তিনজন আলাদা মানুষ লাগবে।', 'TEAM');
@@ -119,7 +119,7 @@ final class TheatreDesk
             $mother = Admission::with('patient')->whereKey($mother->id)->lockForUpdate()->firstOrFail();
             in_array($mother->state, ['admitted', 'treated'], true) || throw new Refused('এই রোগীর ছাড়পত্র হয়ে গেছে।', 'LEFT', status: 409);
             $mother->patient->sex === 'male' && throw new Refused('মায়ের ভর্তি বাছুন।', 'MOTHER');
-            $at = CarbonImmutable::parse($data['born_at']);
+            $at = CarbonImmutable::parse($data['born_at'])->setTimezone(config('app.timezone'));
             ($at->gt(now()) || $at->lt($mother->admitted_at->subDay())) && throw new Refused('জন্মের সময় ঠিক নয়।', 'WHEN');
             $n = Birth::where('admission_id', $mother->id)->count() + 1;
             $baby = app(PatientDesk::class)->create(['name' => $mother->patient->name.'-এর শিশু'.($n > 1 ? " $n" : ''), 'sex' => $data['sex'], 'born_on' => $at->format('Y-m-d'), 'phone' => $mother->patient->phone, 'new_for_sure' => true, 'consent' => true]);

@@ -96,3 +96,13 @@ export function barcode(letter: string, seq: number, tube: number): string {
     const sum = [...body].reverse().reduce((s, d, i) => s + (i % 2 === 0 ? (+d * 2 > 9 ? +d * 2 - 9 : +d * 2) : +d), 0);
     return body + ((10 - (sum % 10)) % 10);
 }
+
+/** An age or a birth date the server will take: asked before a bill is kept without internet, for nobody can be asked later. The same words as PatientDesk::born. */
+export function ageFits(typed: string, now = new Date()): boolean {
+    const s = typed.trim().toLowerCase();
+    if (!s) return true;
+    const d = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(s);
+    if (d) { const x = new Date(Date.UTC(+d[3], +d[2] - 1, +d[1])); return x.getUTCDate() === +d[1] && x.getUTCMonth() === +d[2] - 1 && x <= now && now.getUTCFullYear() - +d[3] <= 124; }
+    const m = /^(\d{1,3})\s*(y|yr|years?|বছর|m|mo|months?|মাস|d|days?|দিন|h|hours?|ঘণ্টা|ঘন্টা)?$/u.exec(s);
+    return !!m && (+m[1] <= 125 || /^[mdhমদঘ]/.test(m[2] ?? ''));
+}

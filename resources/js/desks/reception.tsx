@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { api, Refusal, useLoad } from '../lib/api';
 import { clock, digits, en, isoDay, money, paisa, type Person, sexName, t, taka, useMay, useShared, useWork, uuid, when } from '../lib/base';
-import { barcode, type Discount, type Item, lines, promise, read, suggest, total, tubes } from '../lib/bill';
+import { ageFits, barcode, type Discount, type Item, lines, promise, read, suggest, total, tubes } from '../lib/bill';
 import { useKeys } from '../lib/keys';
 import { add, keep, kept, useOffline } from '../lib/offline';
 import { printPdf } from '../lib/print';
@@ -79,6 +79,7 @@ export function Reception() {
         if (!sum.lines.length) { line.current?.focus(); throw new Refusal(t('আগে টেস্টের কোড লিখুন, যেমন cbc cre।', 'Type the codes of the tests first, such as cbc cre.'), 'EMPTY', 422); }
         if (read_.open.length) { line.current?.focus(); throw new Refusal(t(`"${read_.open.join(' ')}" চেনা যায়নি। ঠিক করুন বা মুছুন।`, `"${read_.open.join(' ')}" is not known. Correct or remove it.`), 'WORD', 422); }
         if (!b.patient && !b.name.trim()) { form.current?.querySelector<HTMLInputElement>('[data-name]')?.focus(); throw new Refusal(t('রোগীর নাম লিখুন।', 'Type the name of the patient.'), 'NAME', 422); }
+        if (!b.patient && !ageFits(en(b.age))) { form.current?.querySelector<HTMLInputElement>('[data-age]')?.focus(); throw new Refusal(t('বয়স এভাবে লিখুন: 34, 5m, 12d, 6h, বা জন্মতারিখ 24/12/1990।', 'Write the age as 34, 5m, 12d, 6h, or the birth date 24/12/1990.'), 'AGE', 422); }
         if (sum.bad && b.card.trim()) throw new Refusal(card.error?.message ?? t('কার্ডের নম্বর মেলেনি।', 'This card is not known.'), 'CARD', 422);
         if (sum.bad && b.gift) throw new Refusal(t('ছাড়ের অঙ্ক আসছে, আবার চাপুন।', 'The discount is on its way, press again.'), 'GIFT', 422);
         if (sum.bad) throw new Refusal(t('ছাড় এভাবে লিখুন: 10% বা 100', 'Write the discount as 10% or 100'), 'DISCOUNT', 422);
@@ -162,7 +163,7 @@ export function Reception() {
                 ) : (
                     <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-[1fr_130px_190px]">
                         <div className="max-md:col-span-2"><Field label={t('রোগীর নাম', 'Name of the patient')}>{(i) => <input id={i} data-name className="in" value={b.name} autoComplete="off" onChange={(e) => set({ name: e.target.value })} {...f()} />}</Field></div>
-                        <Field label={t('বয়স বা জন্মতারিখ', 'Age or birth date')}>{(i) => <input id={i} className={field} value={b.age} placeholder="34, 5m, 12d" onChange={(e) => set({ age: e.target.value })} {...f()} />}</Field>
+                        <Field label={t('বয়স বা জন্মতারিখ', 'Age or birth date')}>{(i) => <input id={i} className={field} value={b.age} placeholder="34, 5m, 12d" data-age onChange={(e) => set({ age: e.target.value })} {...f()} />}</Field>
                         <Field label={t('লিঙ্গ (ম / ন)', 'Sex (M / F)')}>{(i) => <select id={i} className="in" value={b.sex} onChange={(e) => set({ sex: e.target.value })} data-f onKeyDown={(e) => { const k = e.key.toLowerCase(), sex = { m: 'male', 'ম': 'male', f: 'female', 'ন': 'female' }[k]; if (sex) { e.preventDefault(); set({ sex }); } if (e.key === 'Enter') { e.preventDefault(); next(e.currentTarget); } }}><option value="">{t('বলেননি', 'Not said')}</option><option value="male">{t('পুরুষ', 'Male')}</option><option value="female">{t('নারী', 'Female')}</option><option value="other">{t('অন্য', 'Other')}</option></select>}</Field>
                     </div>
                 )}

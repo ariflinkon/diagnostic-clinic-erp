@@ -137,7 +137,7 @@ export function Shell({ desk, children, title, right }: { desk?: string; childre
     }, [shut]);
     const move = (i: number) => work.desks[i] && router.visit(url('desk/' + work.desks[i].key));
     useKeys({
-        '?': [t('সাহায্য', 'Help'), () => set('help')], '/': [t('রিপোর্ট কোথায় আছে খুঁজুন', 'Find a report'), () => may('bill.view') && set('find')], F4: ['', () => may('bill.view') && set('find')], 'Alt+L': [t('তালা দিন', 'Lock'), lock],
+        '?': [t('সাহায্য', 'Help'), () => set('help')], F1: [t('সাহায্য, লেখার ঘরে থাকলেও', 'Help, also while typing'), () => set('help')], '/': [t('রিপোর্ট কোথায় আছে খুঁজুন', 'Find a report'), () => may('bill.view') && set('find')], F4: ['', () => may('bill.view') && set('find')], 'Alt+L': [t('তালা দিন', 'Lock'), lock],
         ...Object.fromEntries(work.desks.length > 1 ? work.desks.slice(0, 9).map((d, i) => [`Alt+${i + 1}`, [t(d.name, d.name_en), () => move(i)] as [string, () => void]]) : []),
     });
     const leave = async () => {
