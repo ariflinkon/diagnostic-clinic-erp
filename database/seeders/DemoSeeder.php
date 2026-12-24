@@ -45,6 +45,7 @@ use App\Services\CriticalDesk;
 use App\Services\DoctorDesk;
 use App\Services\ImagingDesk;
 use App\Services\LabDesk;
+use App\Services\Ledger;
 use App\Services\OrgSetup;
 use App\Services\PatientDesk;
 use App\Services\Pins;
@@ -341,6 +342,10 @@ class DemoSeeder extends Seeder
                 $books->pay($job->member, $day->subDay()->format('Y-m'), 0, 0, 'bank');
             }
         }
+        // On Sunday the drawers are emptied into the bank.
+        if ($day->dayOfWeek === 0 && ($cash = Ledger::balance('1000') - 1000000) >= 100000) {
+            $books->transfer('cash', 'bank', intdiv($cash, 100000) * 100000, (string) Str::uuid(), 'ব্যাংকে জমা, বানানো');
+        }
         foreach (StaffJob::pluck('member_id') as $id) {
             $come = $day->setTime(7, 55)->addMinutes(mt_rand(0, 9) ? mt_rand(0, 14) : 34);
             if ($come->gt($this->now)) {
@@ -353,6 +358,10 @@ class DemoSeeder extends Seeder
             if ($day->dayOfWeek === 0) {
                 Waste::create(['day' => $day->format('Y-m-d'), 'kind' => 'infectious', 'grams' => mt_rand(900, 4200), 'taken_by' => 'ডেমো বর্জ্য সেবা', 'manifest' => 'DEMO-'.$day->format('md'), 'member_id' => $this->people['store']->id]);
                 Waste::create(['day' => $day->format('Y-m-d'), 'kind' => 'sharp', 'grams' => mt_rand(200, 900), 'taken_by' => 'ডেমো বর্জ্য সেবা', 'manifest' => 'DEMO-'.$day->format('md'), 'member_id' => $this->people['store']->id]);
+            }
+            foreach (Item::all() as $item) {
+                $old = (int) app(StockDesk::class)->lots($item)->filter(fn ($l) => $l->left > 0 && $l->ends !== null && $l->ends < $day->format('Y-m-d'))->sum('left');
+                $old > 0 && app(StockDesk::class)->use($item, $old, 'expired', null, 'মেয়াদ শেষ, ফেলা হলো');
             }
             $low = array_filter(app(StockDesk::class)->shelf(), fn ($i) => $i['good'] < ($first ? 1 : ($ago < 12 ? 6 : 25)));
             foreach (array_chunk($low, 5) as $n => $some) {
@@ -467,11 +476,12 @@ class DemoSeeder extends Seeder
         $bill = $desk->create(Counter::firstOrFail(), $who + ['uuid' => (string) Str::uuid(), 'items' => array_map(fn ($c) => ['type' => 'test', 'id' => $this->tests[$c]->id], $codes), 'urgent' => mt_rand(0, 19) === 0, 'referrer_id' => mt_rand(0, 2) ? null : Referrer::inRandomOrder(mt_rand())->value('id'), 'source' => 'self'] + (mt_rand(0, 6) ? [] : ['discounts' => [['kind' => 'percent', 'value' => '10']], 'discount_reason' => 'পরিচিত রোগী']));
         $part = mt_rand(0, 5) === 0 ? intdiv($bill->net, 20000) * 10000 : $bill->net;
         $part > 0 && $desk->pay($bill, ['uuid' => (string) Str::uuid(), 'method' => ['cash', 'cash', 'cash', 'bkash', 'nagad'][mt_rand(0, 4)], 'amount' => $part]);
-        $step = function (int $from, int $to) use (&$time, $end) {
+        // Only today's work may still be on its way when the clock stops; a day that is over was finished.
+        $step = function (int $from, int $to) use (&$time, $end, $today) {
             $time = $time->addMinutes(mt_rand($from, $to));
-            $this->at($time->min($end));
+            $this->at($today ? $time->min($end) : $time);
 
-            return $time->lt($end);
+            return ! $today || $time->lt($end);
         };
         if (! $step(4, 14)) {
             return;

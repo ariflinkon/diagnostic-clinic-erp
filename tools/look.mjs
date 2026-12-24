@@ -4,7 +4,7 @@ import { mkdirSync } from 'node:fs';
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT ?? 'playwright');
 const [dir = '/tmp/look', only = ''] = process.argv.slice(2), at = process.env.LOOK_URL ?? 'http://127.0.0.1:8080', scale = +(process.env.LOOK_SCALE ?? 1);
 export const PAGES = [
-    ['reception', 'reception', '/desk/reception'], ['samples', 'technologist', '/desk/samples'], ['lab', 'technologist', '/desk/lab'], ['sign', 'signer', '/desk/sign'], ['delivery', 'reception', '/desk/delivery'],
+    ['reception', 'reception', '/desk/reception', async (p) => { await p.fill('#line', '01712345678 cbc cre lip'); await p.waitForTimeout(900); }], ['samples', 'technologist', '/desk/samples'], ['lab', 'technologist', '/desk/lab'], ['sign', 'signer', '/desk/sign'], ['quality', 'signer', '/desk/quality'], ['delivery', 'reception', '/desk/delivery'],
     ['imaging', 'radiologist', '/desk/imaging'], ['serials', 'reception', '/desk/serials'],
     ['doctor', 'doctor', '/desk/doctor', async (p) => { await p.locator('nav button.row').first().click(); await p.waitForTimeout(700); }],
     ['owner', 'owner?kind=both', '/desk/owner'], ['owner-times', 'owner', '/desk/owner#times', async (p) => { await p.waitForTimeout(900); }], ['owner-quality', 'owner', '/desk/owner#quality', async (p) => { await p.waitForTimeout(900); }], ['owner-income', 'owner?kind=both', '/desk/owner#income', async (p) => { await p.waitForTimeout(900); }],
