@@ -9,8 +9,7 @@ void createInertiaApp({
     resolve: async (name) => (await pages[`./Pages/${name}.tsx`]()).default,
     setup({ el, App, props }) {
         remember(props.initialPage.props as any);
-        const { base, brand } = props.initialPage.props as any;
-        if (brand.font && brand.font !== 'own') document.documentElement.style.setProperty('--own-font', brand.font === 'store' ? 'Store' : `'${brand.font}'`);
+        const { base } = props.initialPage.props as any;
         createRoot(el!).render(<App {...props} />);
         if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === '127.0.0.1' || location.hostname === 'localhost')) void navigator.serviceWorker.register(`${base}/sw.js`, { scope: `${base}/` }).catch(() => {});
     },

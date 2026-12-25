@@ -41,6 +41,8 @@ Route::middleware('throttle:open')->group(function () {
 Route::get('login', [SessionController::class, 'login'])->name('login');
 Route::get('sso', [SessionController::class, 'sso'])->name('sso');
 Route::get('join/{token}', [SessionController::class, 'invitation'])->name('invitation');
+Route::get('app.webmanifest', [OpenController::class, 'manifest']);
+Route::get('mark/{main}-{accent}.svg', [OpenController::class, 'mark'])->where(['main' => '[a-fA-F0-9]{6}', 'accent' => '[a-fA-F0-9]{6}']);
 Route::get('brand/fonts.css', [OpenController::class, 'fonts']);
 Route::get('brand/{name}', [OpenController::class, 'picture'])->where('name', '[a-f0-9]{32}\.(png|svg)');
 Route::get('demo/{role?}', [PageController::class, 'demo'])->middleware('throttle:30,1')->name('demo');

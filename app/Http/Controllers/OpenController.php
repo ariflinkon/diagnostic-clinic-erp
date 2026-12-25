@@ -183,6 +183,23 @@ class OpenController extends Controller
         return response($f['body'])->withHeaders(['Content-Type' => $f['type'], 'Cache-Control' => 'public, max-age=31536000, immutable', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; sandbox"]);
     }
 
+    /** The built-in sign in any two colours. */
+    public function mark(string $main, string $accent): Response
+    {
+        return response(strtr((string) file_get_contents(public_path('mark.svg')), [Brand::COLOURS['main'] => "#$main", Brand::COLOURS['accent'] => "#$accent"]))->withHeaders(['Content-Type' => 'image/svg+xml', 'Cache-Control' => 'public, max-age=31536000, immutable', 'X-Content-Type-Options' => 'nosniff', 'Content-Security-Policy' => "default-src 'none'; sandbox"]);
+    }
+
+    /** Puts the desk on the screen of a phone or computer with the name and icon that count now. */
+    public function manifest(): JsonResponse
+    {
+        $b = Brand::now();
+        $icon = $b['pictures']['icon'] ?? $b['pictures']['mark'];
+        $png = $b['pictures']['app'] === null ? [] : [['src' => $b['pictures']['app'], 'sizes' => '512x512', 'type' => 'image/png']];
+
+        return response()->json(['name' => $b['title'], 'short_name' => $b['name'], 'start_url' => url('/').'/', 'scope' => url('/').'/', 'display' => 'standalone', 'background_color' => $b['colours']['ground'], 'theme_color' => $b['colours']['main'],
+            'icons' => [...$png, ['src' => $icon, 'sizes' => 'any', 'type' => str_ends_with($icon, '.png') ? 'image/png' : 'image/svg+xml']]])->withHeaders(['Content-Type' => 'application/manifest+json', 'Cache-Control' => 'no-cache']);
+    }
+
     public function fonts(): Response
     {
         return response(StoreFonts::css())->withHeaders(['Content-Type' => 'text/css; charset=utf-8', 'Cache-Control' => 'public, max-age=31536000, immutable']);

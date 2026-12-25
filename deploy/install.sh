@@ -30,7 +30,7 @@ for part in clear-compiled event:clear config:clear route:clear view:clear; do "
 mkdir -p "$WEB"
 touch "$WEB/.diagnostic"
 # Build files of the version before stay for a month, for desks that are still open.
-for part in build fonts learn connector; do [ -d "public/$part" ] && cp -R "public/$part" "$WEB/"; done
+for part in build fonts brand-fonts learn connector; do [ -d "public/$part" ] && cp -R "public/$part" "$WEB/"; done
 cp public/mark.svg public/manifest.json public/sw.js public/robots.txt public/favicon.ico "$WEB/"
 cp deploy/public/.htaccess "$WEB/"
 # A second one beside it, such as the open demonstration, has another folder.
