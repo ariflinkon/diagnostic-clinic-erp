@@ -23,6 +23,12 @@ final class StoreFonts
         return $f === null ? null : substr(hash('sha256', json_encode($f)), 0, 12);
     }
 
+    /** @return list<string> the names to put in a style, English before Bangla */
+    public static function families(): array
+    {
+        return self::clean(Platform::get('fonts') ?? [])['text'];
+    }
+
     public static function css(): string
     {
         $f = self::clean(Platform::get('fonts') ?? []);

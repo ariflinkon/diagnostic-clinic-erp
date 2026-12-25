@@ -37,17 +37,20 @@ class AdminController extends Controller
     {
         $now = Brand::stored();
         $before = Platform::before('brand');
+        $look = fn (array $b): array => ['name' => $b['name'], 'name_en' => $b['name_en'], 'title' => $b['title'], 'title_en' => $b['title_en'], 'main' => $b['main'], 'accent' => $b['accent'], 'font' => $b['font'], 'font_en' => $b['font_en'], 'pictures' => Brand::addresses($b['pictures']) + ['mark' => Brand::mark($b['main'], $b['accent'])], 'colours' => Brand::colours($b)];
 
-        return response()->json(['name' => $now['name'], 'name_en' => $now['name_en'], 'pictures' => Brand::addresses($now['pictures']), 'colours' => Brand::COLOURS, 'fonts' => Brand::FONTS, 'font' => $now['font'] === 'store' ? 'store' : 'own',
-            'before' => $before === null ? null : (fn ($b) => ['name' => $b['name'], 'name_en' => $b['name_en'], 'pictures' => Brand::addresses($b['pictures']), 'font' => $b['font']])(Brand::stored($before))]);
+        return response()->json($look($now) + ['themes' => Brand::THEMES, 'fonts' => Brand::fontNames('font'), 'fonts_en' => Brand::fontNames('font_en'), 'font_files' => ['bn' => Brand::fontFiles('font'), 'en' => Brand::fontFiles('font_en')], 'mark' => url('mark').'/{main}-{accent}.svg',
+            'before' => $before === null ? null : $look(Brand::stored($before))]);
     }
 
     public function saveBranding(Request $request): JsonResponse
     {
-        $data = $request->validate(['name' => 'required|string|max:80', 'name_en' => 'required|string|max:80', 'font' => 'nullable|in:store,'.implode(',', array_keys(Brand::FONTS)), 'pictures' => 'sometimes|array:'.implode(',', Brand::PICTURES), 'pictures.*' => 'nullable|string|max:2900000']);
+        $colour = ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/D'];
+        $data = $request->validate(['name' => 'required|string|max:80', 'name_en' => 'required|string|max:80', 'title' => 'nullable|string|max:80', 'title_en' => 'nullable|string|max:80', 'main' => $colour, 'accent' => $colour,
+            'font' => 'nullable|in:store,'.implode(',', array_keys(Brand::FONTS['font'])), 'font_en' => 'nullable|in:store,'.implode(',', array_keys(Brand::FONTS['font_en'])), 'pictures' => 'sometimes|array:'.implode(',', Brand::PICTURES), 'pictures.*' => 'nullable|string|max:2900000']);
         $pictures = array_map(fn ($b) => $b === null ? null : (string) base64_decode($b, true), $data['pictures'] ?? []);
         // All or nothing: a wrong second picture does not leave half a new brand.
-        DB::transaction(fn () => Brand::save($data['name'], $data['name_en'], $data['font'] ?? null, $pictures));
+        DB::transaction(fn () => Brand::save($data, $pictures));
 
         return $this->branding();
     }

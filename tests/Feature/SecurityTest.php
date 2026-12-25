@@ -22,7 +22,7 @@ class SecurityTest extends TestCase
     use RefreshDatabase;
 
     /** Reached without an account, and nothing else ever is. */
-    private const OPEN = ['r/{token}', 'r/{token}/{report}', 'v/{code}', 'tv/{key}', 'tv/{key}/now', 'tv/{key}/sound/{name}', 'fees/{key}', 's/{key}', 'q/{token}', 'login', 'sso', 'join/{token}', 'brand/fonts.css', 'brand/{name}', 'demo/{role?}', 'machine/pair', 'machine/results', 'machine/version', 'up'];
+    private const OPEN = ['r/{token}', 'r/{token}/{report}', 'v/{code}', 'tv/{key}', 'tv/{key}/now', 'tv/{key}/sound/{name}', 'fees/{key}', 's/{key}', 'q/{token}', 'login', 'sso', 'join/{token}', 'brand/fonts.css', 'brand/{name}', 'mark/{main}-{accent}.svg', 'app.webmanifest', 'demo/{role?}', 'machine/pair', 'machine/results', 'machine/version', 'up'];
 
     public function test_every_address_wants_a_member_unless_it_is_on_the_short_list(): void
     {

@@ -11,7 +11,7 @@ export type Work = {
     access: { state: 'active' | 'grace' | 'ended' | 'none'; ends_at: number | null; trial: boolean; plan: string | null; over: { used: number; limit: number } | null };
 };
 export type Words = { depts: Record<string, string>; tubes: Record<string, { name: string; colour: string }>; specimens: Record<string, string>; reasons: Record<string, string> };
-export type Shared = { brand: { name: string; name_en: string; font: string; pictures: Record<string, string | null> }; base: string; locale: 'bn' | 'en'; locked: boolean; work: Work; words: Words };
+export type Shared = { brand: { name: string; name_en: string; pictures: Record<string, string | null> }; base: string; locale: 'bn' | 'en'; locked: boolean; work: Work; words: Words };
 export type Person = { id: number; code: string; name: string; phone: string | null; age: string; sex: string | null; allergies: string | null; conditions: string | null };
 
 let locale: 'bn' | 'en' = 'bn';

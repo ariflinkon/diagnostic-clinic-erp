@@ -126,6 +126,43 @@ class SiteTest extends TestCase
     }
 
     #[Test]
+    public function the_whole_look_is_chosen_and_unreadable_colours_are_refused(): void
+    {
+        $names = ['name' => 'ল্যাব খাতা', 'name_en' => 'Lab Khata'];
+        $page = $this->site('admin/branding')->assertOk()->assertJsonPath('title', null)->assertJsonPath('font_en', 'own')->assertJsonCount(8, 'themes');
+        $this->assertSame('', Brand::css());
+        foreach ($page->json('themes') as $theme) {
+            $this->change('branding/save', $names + ['main' => $theme['main'], 'accent' => $theme['accent']])->assertOk()->assertJsonPath('main', $theme['main']);
+            preg_match_all('/--(wine|eosin):(#[0-9A-F]{6})/i', Brand::css(), $found, PREG_SET_ORDER);
+            // The dark theme is reckoned from the same pair and can be read as well.
+            if ($found !== []) {
+                $this->assertGreaterThanOrEqual(6, Brand::contrast($found[2][2], '#16171A'));
+                $this->assertGreaterThanOrEqual(4.5, Brand::contrast($found[3][2], '#ECE9EA'));
+            }
+        }
+        foreach ([...$page->json('font_files.bn'), ...$page->json('font_files.en')] as $file) {
+            $this->assertFileExists(public_path('brand-fonts/'.basename($file)));
+        }
+        $r = $this->change('branding/save', $names + ['title' => 'ল্যাব খাতা: রিপোর্ট', 'title_en' => null, 'main' => '#0f5c63', 'accent' => '#C9E6E8', 'font' => 'noto', 'font_en' => 'inter', 'pictures' => ['app' => base64_encode($this->png())]])->assertOk();
+        $this->assertStringContainsString("--own-font:'Noto Sans Bengali','Inter'", Brand::css());
+        $this->site('face')->assertJsonPath('title', 'ল্যাব খাতা: রিপোর্ট')->assertJsonPath('title_en', 'Lab Khata')->assertJsonPath('colours.main', '#0F5C63');
+        $this->get('/app.webmanifest')->assertOk()->assertJsonPath('name', 'ল্যাব খাতা: রিপোর্ট')->assertJsonPath('icons.0.src', $r->json('pictures.app'));
+        $this->get('/mark/0f5c63-c9e6e8.svg')->assertOk()->assertSee('#0f5c63', false)->assertDontSee('#6B1737', false);
+        $this->change('branding/save', $names + ['main' => '#F7C9D3'])->assertStatus(422)->assertJsonPath('message', 'White letters cannot be read on this main colour. Choose a darker one.');
+        $this->change('branding/save', $names + ['accent' => '#6B1737'])->assertStatus(422);
+        $this->change('branding/save', $names + ['main' => '#1F3A5F'])->assertOk()->assertJsonPath('pictures.app', null)->assertJsonPath('font', 'noto');
+        $this->change('branding/back', [])->assertOk()->assertJsonPath('main', '#0F5C63')->assertJsonPath('title', 'ল্যাব খাতা: রিপোর্ট');
+    }
+
+    private function png(): string
+    {
+        ob_start();
+        imagepng(imagecreatetruecolor(16, 16));
+
+        return (string) ob_get_clean();
+    }
+
+    #[Test]
     public function a_change_needs_a_reason_and_happens_once(): void
     {
         $this->site('admin/branding/save', ['admin' => 1, 'request' => (string) Str::uuid(), 'name' => 'A', 'name_en' => 'A'])->assertStatus(422);

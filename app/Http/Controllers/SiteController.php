@@ -76,7 +76,7 @@ class SiteController extends Controller
     {
         $b = Brand::now();
 
-        return response()->json(['name' => $b['name'], 'name_en' => $b['name_en'], 'pictures' => $b['pictures'], 'colours' => Brand::COLOURS]);
+        return response()->json(array_intersect_key($b, array_flip(['name', 'name_en', 'title', 'title_en', 'pictures', 'colours'])));
     }
 
     private function own(User $user): ?Org
